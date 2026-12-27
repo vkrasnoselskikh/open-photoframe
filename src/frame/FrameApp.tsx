@@ -3,6 +3,7 @@ import { isNight, showPlaylist, visibleGreeting } from '../domain/selectors';
 import { openDevice } from '../services/device';
 import type { Id, Media } from '../domain/types';
 import { useApp, useDispatch } from '../store/store';
+import { Ask } from './Ask';
 import { GreetingCard } from './Greeting';
 import { Library } from './Library';
 import { VideoScreen } from './VideoView';
@@ -50,6 +51,7 @@ export function FrameApp() {
         ? <Slideshow key={album!.title} title={album!.title} playlist={chosen} go={setScreen} onLoop={() => setAlbum(null)} />
         : <Slideshow key="fresh" playlist={fresh} go={setScreen} />)}
       {screen === 'library' && <Library onClose={home} onWatch={watch} onPlaying={setPlaying} />}
+      {screen === 'ask' && <Ask onClose={home} onWatch={watch} onPlaying={setPlaying} />}
       {(screen === 'add' || (screen === 'show' && empty)) && <AddPhotos usb={usb} onUsb={setUsb} onBusy={setBusy} onOpen={() => setScreen('add')} onClose={empty ? null : home} />}
       {film && <VideoScreen media={film} onPlaying={setPlaying} onClose={() => { setVideo(null); setPlaying(false); }} />}
       {greeting && !film && busy === null && !playing && (
