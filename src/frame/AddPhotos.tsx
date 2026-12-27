@@ -1,13 +1,153 @@
+import { useRef, useState, type ReactNode } from 'react';
+import { demoUsb } from '../demo/photos';
+import { folderOf, importFiles, looksLikeMedia, pick, type ImportResult, type Picked } from '../services/importer';
 import { useApp, useDispatch } from '../store/store';
 import { t } from '../text/ru';
+import { BindCode } from './BindCode';
+import { Icon, type IconName } from './icons';
+import { Qr } from './Qr';
 
-export function AddPhotos() {
+export type Usb = { demo: true } | { demo?: false; files: Picked[] };
+type Step = 'ways' | 'usb' | 'phone' | 'bluetooth' | 'cloud';
+/** 'copy' – рамка занята; 'wait' – ждёт телефон и не должна быстро возвращаться к показу. */
+export type Busy = 'copy' | 'wait' | null;
+
+const DEMO_COPY_MS = 1_200;
+
+interface Props { usb: Usb | null; onUsb: (u: Usb | null) => void; onBusy: (b: Busy) => void; onOpen: () => void; onClose: (() => void) | null; gear?: ReactNode }
+
+export function AddPhotos({ usb, onUsb, onBusy, onOpen, onClose, gear }: Props) {
   const onboarded = useApp(s => s.frame.onboarded);
+  const now = useApp(s => s.world.now);
+  const name = useApp(s => s.frame.settings.name);
   const dispatch = useDispatch();
+  const [step, setStep] = useState<Step>('ways');
+  const go = (s: Step) => { setStep(s); onOpen(); onBusy(s === 'phone' || s === 'bluetooth' || s === 'cloud' ? 'wait' : null); };
+  const back = () => { go('ways'); onUsb(null); };
+
+  if (usb) return <UsbCopy key={usb.demo ? 'demo' : usb.files.length} usb={usb} onBusy={onBusy} onBack={back} onDone={() => { back(); onClose?.(); }} />;
+
+  if (step !== 'ways') {
+    const titles = { usb: t.add.usbWait, phone: t.add.phoneTitle, bluetooth: t.add.bluetoothTitle, cloud: t.add.cloudTitle };
+    return (
+      <section className="page">
+        <header className="page-head"><button aria-label={t.common.back} onClick={back}><Icon name="back" /></button><h1>{titles[step]}</h1></header>
+        <div className="center">
+          {step === 'usb' && <><Icon name="usb" /><p>{t.add.usbWaitHint}</p><FolderButton onFiles={files => onUsb({ files })} /></>}
+          {step === 'phone' && <><div className="row"><Qr text={`${location.origin}/send`} /><Steps items={t.add.phoneSteps} /></div><a className="quiet" href="/send" target="_blank" rel="noreferrer">{t.add.phoneLink}</a><Received source="phone" onWatch={onClose} /></>}
+          {step === 'bluetooth' && <><Steps items={t.add.bluetoothSteps(name)} /><Received source="bluetooth" onWatch={onClose} /></>}
+          {step === 'cloud' && <><BindCode /><a className="quiet" href="/portal" target="_blank" rel="noreferrer">{t.add.portalLink}</a></>}
+        </div>
+      </section>
+    );
+  }
+
+  const ways: [Step | 'airdrop', IconName, string, string][] = [
+    ['usb', 'usb', t.add.usb, t.add.usbHint], ['phone', 'phone', t.add.phone, t.add.phoneHint], ['bluetooth', 'bluetooth', t.add.bluetooth, t.add.bluetoothHint],
+    ['cloud', 'cloud', t.add.cloud, t.add.cloudHint], ['airdrop', 'airdrop', t.add.airdrop, t.add.airdropHint],
+  ];
+  const time = new Date(now);
   return (
     <section className="page">
-      <header className="page-head"><h1>{t.add.title}</h1></header>
-      {!onboarded && <button className="big" onClick={() => dispatch({ type: 'finishOnboarding' })}>{t.add.skip}</button>}
+      <header className="page-head">
+        {onClose && <button aria-label={t.common.back} onClick={onClose}><Icon name="back" /></button>}
+        <h1>{t.add.title}</h1><span className="grow" />
+        {!onClose && onboarded && <span className="clock">{time.getHours()}:{String(time.getMinutes()).padStart(2, '0')}</span>}
+        {gear}
+      </header>
+      <div className="ways">
+        {ways.map(([id, icon, title, hint]) => (
+          <button key={id} className="way" disabled={id === 'airdrop'} onClick={() => { if (id !== 'airdrop') go(id); }}><Icon name={icon} />{title} <small>{hint}</small></button>
+        ))}
+      </div>
+      {!onboarded && <div className="row"><button className="plain" onClick={() => dispatch({ type: 'finishOnboarding' })}>{t.add.skip}</button></div>}
+    </section>
+  );
+}
+
+const Steps = ({ items }: { items: string[] }) => <ol style={{ textAlign: 'left' }}>{items.map(x => <li key={x}>{x}</li>)}</ol>;
+
+/** Сколько фото пришло с тех пор, как открыли этот экран. */
+function Received({ source, onWatch }: { source: string; onWatch: (() => void) | null }) {
+  const count = useApp(s => s.frame.media.filter(m => m.source === source).length);
+  const before = useRef(count);
+  const n = count - before.current;
+  if (n === 0) return <p className="quiet">{t.add.waiting}</p>;
+  return <div className="row" role="status"><strong>{t.add.received(n)}</strong>{onWatch && <button className="primary" onClick={onWatch}>{t.add.watch}</button>}</div>;
+}
+
+export function FolderButton({ onFiles, label = t.add.usbPick }: { onFiles: (f: Picked[]) => void; label?: string }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button onClick={() => input.current?.click()}>{label}</button>
+      <input ref={input} type="file" multiple hidden {...{ webkitdirectory: '' }}
+        onChange={e => { onFiles(pick(e.target.files ?? [])); e.target.value = ''; }} />
+    </>
+  );
+}
+
+function UsbCopy({ usb, onBusy, onBack, onDone }: { usb: Usb; onBusy: (b: Busy) => void; onBack: () => void; onDone: () => void }) {
+  const now = useApp(s => s.world.now);
+  const media = useApp(s => s.frame.media);
+  const dispatch = useDispatch();
+  const [progress, setProgress] = useState<[number, number] | null>(null);
+  const [result, setResult] = useState<ImportResult | null>(null);
+
+  const items = usb.demo ? demoUsb(now) : usb.files.filter(p => looksLikeMedia(p.file));
+  const folder = (x: (typeof items)[number]) => ('file' in x ? folderOf(x) : x.folder);
+  const folders = [...new Set(items.map(folder))].filter(f => f !== undefined);
+
+  const copy = async (only?: string) => {
+    onBusy('copy');
+    const known = new Set(media.map(m => m.hash));
+    const chosen = <T extends (typeof items)[number]>(list: T[]) => list.filter(x => !only || folder(x) === only);
+    let r: ImportResult;
+    if (usb.demo) {
+      const all = chosen(demoUsb(now));
+      for (let i = 0; i <= 10; i++) {
+        setProgress([Math.round((all.length * i) / 10), all.length]);
+        await new Promise(done => setTimeout(done, DEMO_COPY_MS / 10));
+      }
+      const fresh = all.filter(m => !known.has(m.hash));
+      r = { media: fresh, skipped: 0, duplicates: all.length - fresh.length, full: false };
+    } else {
+      const files = only ? chosen(usb.files) : usb.files;
+      setProgress([0, files.length]);
+      r = await importFiles(files, { source: 'usb', now, known, onProgress: (a, b) => setProgress([a, b]) });
+    }
+    dispatch({ type: 'addMedia', media: r.media });
+    setResult(r);
+    onBusy(null);
+  };
+
+  if (result) {
+    const n = result.media.length;
+    return (
+      <section className="page"><div className="center">
+        <h1>{result.full ? t.add.full(n) : n ? t.add.doneTitle(n) : t.add.nothingNew}</h1>
+        {result.duplicates > 0 && <p className="quiet">{t.add.duplicates(result.duplicates)}</p>}
+        {result.skipped > 0 && <p className="quiet">{t.add.skipped(result.skipped)}</p>}
+        <button className="primary" onClick={onDone}>{media.length ? t.add.watch : t.common.back}</button>
+      </div></section>
+    );
+  }
+  if (progress) {
+    const [done, total] = progress;
+    return (
+      <section className="page"><div className="center" role="status">
+        <h1>{t.add.copying}</h1>
+        <div className="progress"><div style={{ width: `${total ? (done / total) * 100 : 0}%` }} /></div>
+        <p>{t.add.progress(done, total)}</p><p className="quiet">{t.add.copyingHint}</p>
+      </div></section>
+    );
+  }
+  return (
+    <section className="page">
+      <header className="page-head"><button aria-label={t.common.back} onClick={onBack}><Icon name="back" /></button>
+        <h1>{items.length === 0 ? t.add.usbEmpty : usb.demo ? t.add.usbFound(items.length) : t.add.usbFoundFiles(items.length)}</h1></header>
+      {items.length > 0 && <div className="row"><button className="primary" onClick={() => copy()}>{t.add.copyAll}</button></div>}
+      {folders.length > 1 && <><p>{t.add.orFolder}</p><div className="row">{folders.map(f => <button key={f} onClick={() => copy(f)}>{f} <span className="quiet">{items.filter(x => folder(x) === f).length}</span></button>)}</div></>}
     </section>
   );
 }
