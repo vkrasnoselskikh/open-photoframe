@@ -11,7 +11,7 @@ export function initialState(now: string = new Date().toISOString()): AppState {
       settingsChangedAt: {}, drive: { connected: false, lastSyncAt: null }, bindCode: null, boundTo: null, capacityBytes: CAPACITY,
     },
     portal: { account: null, pending: [], pendingGreetings: [] },
-    world: { now, clockOffset: 0, online: true, llm: 'ok', screen: 10, cloud: [] },
+    world: { now, clockOffset: 0, online: true, llm: 'fast', screen: 11, portrait: false, cloud: [] },
   };
 }
 

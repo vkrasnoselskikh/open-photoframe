@@ -1,0 +1,69 @@
+import { useEffect, useRef, useState } from 'react';
+import { MediaImage } from '../demo/MediaImage';
+import { relativeDay } from '../domain/selectors';
+import type { Media } from '../domain/types';
+import { useApp } from '../store/store';
+import { t } from '../text/ru';
+import { Icon } from './icons';
+import { useIdle } from './useIdle';
+import { useSwipe } from './useSwipe';
+
+export type Screen = 'show' | 'library' | 'ask' | 'add' | 'settings';
+const HIDE_CONTROLS_MS = 15_000;
+
+export function Slideshow({ playlist, title, go, gear }: { playlist: Media[]; title?: string; go: (s: Screen) => void; gear?: React.ReactNode }) {
+  const now = useApp(s => s.world.now);
+  const seconds = useApp(s => s.frame.settings.secondsPerPhoto);
+  const drive = useApp(s => s.frame.drive);
+  const [currentId, setCurrentId] = useState(playlist[0].id);
+  const [controls, setControls] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const found = playlist.findIndex(m => m.id === currentId);
+  const index = Math.max(0, found);
+  const current = playlist[index];
+
+  const newest = useRef(playlist[0].id);
+  const step = (by: number) => {
+    // Пока показывали старое, пришло новое – оно идёт следующим.
+    const fresh = by > 0 && playlist[0].id !== newest.current;
+    newest.current = playlist[0].id;
+    setCurrentId(playlist[fresh ? 0 : (index + by + playlist.length) % playlist.length].id);
+  };
+
+  useEffect(() => {
+    if (paused) return;
+    const timer = setTimeout(() => step(1), seconds * 1000);
+    return () => clearTimeout(timer);
+  });
+  useIdle(HIDE_CONTROLS_MS, controls, () => setControls(false));
+  const swipe = useSwipe(step);
+
+  return (
+    <div className="show" data-testid="show" onClick={() => { if (!swipe.moved()) setControls(c => !c); }} {...swipe.handlers}>
+      <div className="photo" key={current.id} data-testid="photo" data-id={current.id}>
+        <MediaImage media={current} fit="contain" onError={() => step(1)} />
+      </div>
+      <div className="caption">
+        {title && <span className="caption-title">{title}</span>}
+        <span>{[current.takenAt && relativeDay(current.takenAt, now), current.place].filter(Boolean).join(' · ')}</span>
+      </div>
+      {controls && (
+        <div className="controls" onClick={e => e.stopPropagation()}>
+          <div className="controls-top">
+            {drive.lastSyncAt && <span className="quiet">{t.show.updated(relativeDay(drive.lastSyncAt, now))}</span>}
+            {gear}
+          </div>
+          <div className="controls-bottom">
+            <button className="round" aria-label={t.show.prev} onClick={() => step(-1)}><Icon name="back" /></button>
+            <button className="round" aria-label={paused ? t.show.play : t.show.pause} onClick={() => setPaused(p => !p)}><Icon name={paused ? 'play' : 'pause'} /></button>
+            <button className="round" aria-label={t.show.next} onClick={() => step(1)}><Icon name="next" /></button>
+            <span className="grow" />
+            <button className="big" onClick={() => go('add')}><Icon name="plus" />{t.show.add}</button>
+            <button className="big" onClick={() => go('library')}><Icon name="albums" />{t.show.albums}</button>
+            <button className="big primary" onClick={() => go('ask')}><Icon name="mic" />{t.show.ask}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

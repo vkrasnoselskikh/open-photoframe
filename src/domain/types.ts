@@ -1,7 +1,7 @@
 export type Id = string;
 
-/** LLM живёт в сервисе кабинета; здесь имитируется его состояние. */
-export type LlmService = 'ok' | 'slow' | 'down';
+/** Какая модель помещается на планшет: от этого зависит скорость подборок. */
+export type LocalLlm = 'fast' | 'slow' | 'none';
 
 export interface Media {
   id: Id;
@@ -66,8 +66,9 @@ export interface World {
   /** Сдвиг «сегодня» относительно настоящих часов, мс. */
   clockOffset: number;
   online: boolean;
-  llm: LlmService;
-  screen: 7 | 10 | 15;
+  llm: LocalLlm;
+  screen: 8 | 11 | 13;
+  portrait: boolean;
   cloud: Media[];
 }
 

@@ -1,0 +1,17 @@
+:root {
+  --ink: #17332d; --night: #0f1816; --panel: #1b2a26; --line: #34483f; --paper: #f4f1ea; --dim: #b5c2bb;
+  --sun: #f2b441; --coral: #e4572e; --teal: #2f7f79;
+  font-family: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+h1, h2, h3, p { margin: 0; }
+.icon { width: 1.35em; height: 1.35em; flex: none; }
+.art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.art.whole { object-fit: contain; }
+.art.blur { filter: blur(40px) brightness(0.6); transform: scale(1.15); }
+.grow { flex: 1; }
+:focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; }

@@ -45,3 +45,10 @@ export function relativeDay(iso: string, now: string): string {
   const text = `${Number(d.slice(8))} ${MONTHS_OF[Number(d.slice(5, 7)) - 1]}`;
   return d.slice(0, 4) === today.slice(0, 4) ? text : `${text} ${d.slice(0, 4)}`;
 }
+
+export function isNight(night: { on: boolean; from: string; to: string }, now: string): boolean {
+  if (!night.on || night.from === night.to) return false;
+  const d = new Date(now);
+  const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return night.from < night.to ? time >= night.from && time < night.to : time >= night.from || time < night.to;
+}
