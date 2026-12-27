@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 import { isNight, showPlaylist, visibleGreeting } from '../domain/selectors';
 import { openDevice } from '../services/device';
 import type { Id, Media } from '../domain/types';
-import { useApp, useDispatch } from '../store/store';
+import { takeInbox } from '../kiosk/inbox';
+import { useUpdates } from '../kiosk/updates';
+import { useWakeLock } from '../kiosk/wakeLock';
+import { useApp, useDispatch, useKiosk } from '../store/store';
 import { Ask } from './Ask';
 import { GreetingCard } from './Greeting';
 import { Gear } from './Gear';
@@ -29,6 +32,7 @@ export function FrameApp() {
   const [video, setVideo] = useState<Id | null>(null);
   const [playing, setPlaying] = useState(false);
   const dispatch = useDispatch();
+  const kiosk = useKiosk();
   const home = () => { setScreen('show'); setAlbum(null); setVideo(null); setPlaying(false); setAwake(false); setUsb(null); setBusy(null); };
   useIdle(busy === 'wait' ? WAIT_IDLE_MS : IDLE_MS, (screen !== 'show' || awake || video !== null) && busy !== 'copy' && !playing, home);
 
@@ -37,6 +41,15 @@ export function FrameApp() {
     device.on(e => { if (e.type === 'usb') { setUsb(e); setAwake(true); setScreen('add'); } });
     return device.close;
   }, []);
+
+  useEffect(() => {
+    if (!kiosk) return;
+    let gone = false;
+    takeInbox().then(inbox => { if (inbox && !gone) { setUsb({ ...inbox, from: 'share' }); setAwake(true); setScreen('add'); } }, e => console.error(e));
+    return () => { gone = true; };
+  }, [kiosk]);
+  useWakeLock();
+  useUpdates(screen === 'show' && album === null && video === null && busy === null);
 
   const greeting = visibleGreeting(frame, now);
   const film = frame.media.find(m => m.id === video);

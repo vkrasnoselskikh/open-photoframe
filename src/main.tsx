@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './base.css';
+import './kiosk/install';
 import { FrameApp } from './frame/FrameApp';
 import { keepForever } from './store/blobs';
 import { openKiosk } from './store/kiosk';

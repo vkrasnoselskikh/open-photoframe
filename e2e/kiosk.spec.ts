@@ -1,0 +1,158 @@
+import { expect, test, type Page } from '@playwright/test';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
+
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const APP = '/kiosk/';
+
+/** Сайт рамки в подпапке, который можно выключить и обновить. */
+class Site {
+  dir = ''; server!: Server; url = ''; port = 0;
+  async start() {
+    this.dir = await mkdtemp(join(tmpdir(), 'frame-'));
+    await cp('dist-kiosk', this.dir, { recursive: true });
+    await this.on();
+  }
+  async on() {
+    this.server = createServer(async (q, r) => {
+      const path = new URL(q.url!, 'http://x').pathname;
+      const file = path.startsWith(APP) ? path.slice(APP.length) || 'index.html' : 'none';
+      try {
+        const body = await readFile(join(this.dir, extname(file) ? file : 'index.html'));
+        r.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'text/html' }).end(body);
+      } catch { r.writeHead(404).end(); }
+    });
+    await new Promise<void>(done => this.server.listen(this.port, done));
+    this.port = (this.server.address() as AddressInfo).port;
+    this.url = `http://localhost:${this.port}${APP}`;
+  }
+  async off() { this.server.closeAllConnections(); await new Promise(done => this.server.close(done)); }
+  async stop() { if (this.server.listening) await this.off(); await rm(this.dir, { recursive: true }); }
+  async edit(file: string, f: (s: string) => string) { const p = join(this.dir, file); await writeFile(p, f(await readFile(p, 'utf8'))); }
+  /** Новая версия отличается заголовком страницы. */
+  async release(title: string, missing = false) {
+    await this.edit('index.html', s => s.replace(/<title>.*<\/title>/, `<title>${title}</title>`));
+    await this.edit('sw.js', s => s.replace(/const VERSION = "[^"]*"/, `const VERSION = "${title}"`).replace('const FILES = [', missing ? 'const FILES = ["assets/lost.js",' : 'const FILES = ['));
+  }
+}
+
+let site: Site;
+test.beforeEach(async () => { site = new Site(); await site.start(); });
+test.afterEach(() => site.stop());
+
+const picture = (page: Page, color: string) => page.evaluate(async c => {
+  const canvas = document.createElement('canvas'); canvas.width = 300; canvas.height = 500;
+  const g = canvas.getContext('2d')!; g.fillStyle = c; g.fillRect(0, 0, 300, 500);
+  return canvas.toDataURL('image/png').split(',')[1];
+}, color);
+const ready = (page: Page) => page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+const addPhotos = async (page: Page, ...colors: string[]) => {
+  const files = [];
+  for (const c of colors) files.push({ name: `${c}.png`, mimeType: 'image/png', buffer: Buffer.from(await picture(page, c), 'base64') });
+  await page.locator('input[type=file][accept]').setInputFiles(files);
+  await page.getByRole('button', { name: 'Скопировать все' }).click();
+  await page.getByRole('button', { name: 'Смотреть' }).click();
+  await expect(page.locator('img.whole')).toBeVisible();
+};
+const update = (page: Page) => page.evaluate(async () => {
+  const r = (await navigator.serviceWorker.getRegistration())!;
+  await r.update().catch(() => {});
+  const w = r.installing;
+  if (w) await new Promise<void>(done => w.addEventListener('statechange', () => { if (w.state === 'installed' || w.state === 'redundant') done(); }));
+  return r.waiting !== null;
+});
+
+test('без сети рамка открывается заново и показывает свои фото; чужих запросов нет', async ({ page }) => {
+  const foreign: string[] = [];
+  page.on('request', r => { if (!/^(http:\/\/localhost|data:|blob:)/.test(r.url())) foreign.push(r.url()); });
+  await page.goto(site.url);
+  await ready(page);
+  await addPhotos(page, 'red', 'blue');
+  await page.evaluate(() => { localStorage.setItem('photoframe-settings', JSON.stringify({ settings: { secondsPerPhoto: 5 }, settingsChangedAt: {} })); });
+  await site.off();
+  await page.goto('about:blank');
+  await page.goto(site.url);
+  const img = page.locator('img.whole');
+  await expect(img).toBeVisible();
+  expect(await img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(300);
+  const first = await page.getByTestId('photo').getAttribute('data-id');
+  await expect(page.getByTestId('photo')).not.toHaveAttribute('data-id', first!, { timeout: 8_000 });
+  expect(foreign).toEqual([]);
+  // Прототип тоже открывается и не видит фото рамки.
+  await page.goto(`${site.url}debug/frame`);
+  await expect(page.getByRole('heading', { name: 'Добавьте фото' })).toBeVisible();
+});
+
+test('новая версия ждёт минуту покоя и не прерывает добавление фото', async ({ page }) => {
+  await page.clock.install();
+  await page.goto(site.url);
+  await ready(page);
+  await addPhotos(page, 'red');
+  await page.getByTestId('show').click({ position: { x: 200, y: 200 } });
+  await page.getByRole('button', { name: 'Добавить' }).click();
+  await site.release('Вторая');
+  expect(await update(page)).toBe(true);
+  await page.clock.fastForward(50_000);
+  await expect(page).toHaveTitle('Фоторамка');
+  await expect(page.getByRole('heading', { name: 'Добавьте фото' })).toBeVisible();
+  await page.clock.fastForward(20_000); // рамка вернулась к показу
+  await expect(page.getByTestId('show')).toBeVisible();
+  await expect(page).toHaveTitle('Фоторамка');
+  await page.clock.fastForward(61_000);
+  await expect(page).toHaveTitle('Вторая');
+  await expect(page.locator('img.whole')).toBeVisible();
+});
+
+test('версия, которая скачалась не целиком, не ставится', async ({ page }) => {
+  await page.clock.install();
+  await page.goto(site.url);
+  await ready(page);
+  await addPhotos(page, 'red');
+  await site.release('Битая', true);
+  expect(await update(page)).toBe(false);
+  await page.clock.fastForward(120_000);
+  await site.off();
+  await page.goto('about:blank');
+  await page.goto(site.url);
+  await expect(page).toHaveTitle('Фоторамка');
+  await expect(page.locator('img.whole')).toBeVisible();
+});
+
+test('«Поделиться» добавляет фото сразу и не дублирует их', async ({ page }) => {
+  await page.goto(site.url);
+  await ready(page);
+  const images = [await picture(page, 'green'), await picture(page, 'black')];
+  const share = () => page.evaluate(list => {
+    const form = document.createElement('form');
+    form.method = 'post'; form.enctype = 'multipart/form-data'; form.action = 'share';
+    const input = document.createElement('input'); input.type = 'file'; input.name = 'media'; input.multiple = true;
+    const files = new DataTransfer();
+    list.forEach((b, i) => files.items.add(new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], `Фото ${i}.png`, { type: 'image/png' })));
+    input.files = files.files; form.append(input); document.body.append(form); form.submit();
+  }, images);
+  await share();
+  await expect(page.getByRole('heading', { name: 'Готово: 2 новых фото' })).toBeVisible();
+  await page.reload();
+  await expect(page.locator('img.whole')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Готово/ })).toHaveCount(0);
+  await share();
+  await expect(page.getByText('Уже были на рамке: 2')).toBeVisible();
+});
+
+test('браузер признаёт рамку устанавливаемой', async ({ page }) => {
+  await page.goto(site.url);
+  const manifest = await page.evaluate(async () => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel=manifest]')!;
+    const m = await (await fetch(link.href)).json();
+    const sizes = await Promise.all(m.icons.map(async (i: { src: string; sizes: string }) => { const b = await createImageBitmap(await (await fetch(new URL(i.src, link.href))).blob()); return `${b.width}x${b.height}` === i.sizes; }));
+    return { ...m, start: new URL(m.start_url, link.href).href, sizes };
+  });
+  expect(manifest).toMatchObject({ name: 'Фоторамка', display: 'fullscreen', start: site.url });
+  expect(manifest.sizes).toEqual([true, true, true]);
+  const cdp = await page.context().newCDPSession(page);
+  const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors') as { installabilityErrors: { errorId: string }[] };
+  expect(installabilityErrors.map(e => e.errorId).filter(e => e !== 'in-incognito')).toEqual([]);
+});

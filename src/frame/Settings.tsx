@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Face } from '../demo/Face';
 import { storage } from '../domain/selectors';
 import type { FrameSettings } from '../domain/types';
+import { useInstall } from '../kiosk/install';
 import { keepForever, space } from '../store/blobs';
 import { useApp, useDispatch, useKiosk } from '../store/store';
 import { t } from '../text/ru';
@@ -20,6 +21,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
   const [newPin, setNewPin] = useState(false);
   const change = (patch: Partial<FrameSettings>) => dispatch({ type: 'changeSettings', from: 'frame', patch });
   const kiosk = useKiosk();
+  const install = useInstall();
   const [disk, setDisk] = useState<Awaited<ReturnType<typeof space>>>(null);
   useEffect(() => { if (kiosk) void keepForever().then(space).then(setDisk, () => {}); }, [kiosk, frame.media.length]);
   const known = storage(frame);
@@ -56,6 +58,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
         {!kiosk && <div className="block"><h2>{t.settings.smart}</h2><p>{t.settings.llm[llm]}</p></div>}
         <div className="block"><h2>{t.settings.storage}</h2>{(!kiosk || disk) && <><p>{t.settings.used(used, total)}</p>{low && <p className="warn">{t.settings.low}</p>}</>}
           {kiosk && disk && (disk.persisted ? <p className="quiet">{t.settings.forever}</p> : <p className="warn">{t.settings.notForever}</p>)}</div>
+        {install && <div className="block"><h2>{t.settings.app}</h2><p>{t.settings.appHint}</p><div className="row"><button className="primary" onClick={install}>{t.settings.install}</button></div></div>}
         <div className="block"><h2>{t.settings.pin}</h2><div className="row">{settings.pin === null ? <button onClick={() => setNewPin(true)}>{t.settings.setPin}</button> : <><span>{t.settings.pinOn}</span><button onClick={() => change({ pin: null })}>{t.settings.removePin}</button></>}</div></div>
         {!kiosk && <div className="block"><h2>{t.settings.cloud}</h2><p>{frame.drive.connected ? t.settings.driveOn : t.settings.driveOff}</p><BindCode /></div>}
       </div>

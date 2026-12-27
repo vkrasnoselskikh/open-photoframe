@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { demoUsb } from '../demo/photos';
 import { inChosenFolders } from '../domain/selectors';
 import { folderOf, importFiles, looksLikeMedia, pick, saveMedia, type ImportResult, type Picked } from '../services/importer';
@@ -8,7 +8,7 @@ import { BindCode } from './BindCode';
 import { Icon, type IconName } from './icons';
 import { Qr } from './Qr';
 
-export type Usb = { demo: true } | { demo?: false; files: Picked[]; from?: 'files' | 'share' };
+export type Usb = { demo: true } | { demo?: false; files: Picked[]; from?: 'files' | 'share'; done?: () => Promise<void> };
 type Step = 'ways' | 'usb' | 'share' | 'phone' | 'bluetooth' | 'cloud';
 /** 'copy' – рамка занята; 'wait' – ждёт телефон и не должна быстро возвращаться к показу. */
 export type Busy = 'copy' | 'wait' | null;
@@ -125,11 +125,17 @@ function UsbCopy({ usb, onBusy, onBack, onDone }: { usb: Usb; onBusy: (b: Busy) 
     } else {
       const files = only ? chosen(usb.files) : usb.files;
       setProgress([0, files.length]);
-      r = await importFiles(files, { source: 'usb', now, known, save: m => saveMedia(store, m), onProgress: (a, b) => setProgress([a, b]) });
+      r = await importFiles(files, { source: usb.from ?? 'usb', now, known, save: m => saveMedia(store, m), onProgress: (a, b) => setProgress([a, b]) });
     }
+    if (!usb.demo) void usb.done?.();
     setResult(r);
     onBusy(null);
   };
+
+  // Человек уже нажал «Поделиться»: второй раз не спрашиваем.
+  const started = useRef(false);
+  const shared = !usb.demo && usb.from === 'share';
+  useEffect(() => { if (shared && !started.current) { started.current = true; void copy(); } });
 
   if (result) {
     const n = result.media.length;
