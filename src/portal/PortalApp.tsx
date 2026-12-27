@@ -14,7 +14,7 @@ type Step = 'name' | 'sources' | 'processing' | 'people' | 'whom' | 'done';
 export function PortalApp() {
   const account = useApp(s => s.portal.account);
   const bound = useApp(isBound);
-  const connected = useApp(s => s.frame.drive.connected);
+  const connected = useApp(s => s.frame.google.connected);
   const dispatch = useDispatch();
   const [step, setStep] = useState<Step>('done');
 

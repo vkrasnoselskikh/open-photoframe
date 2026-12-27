@@ -26,7 +26,7 @@ function load(key: string): AppState {
       // В старых сохранениях прототипа этих полей не было или они назывались иначе.
       const { settings } = initialState().frame;
       const known = state.world.llm === 'none' || state.world.llm in MODELS;
-      return { ...state, frame: { ...state.frame, settings: { ...settings, ...state.frame.settings } }, world: { ...state.world, llm: known ? state.world.llm : initialState().world.llm } };
+      return { ...state, frame: { ...initialState().frame, ...state.frame, settings: { ...settings, ...state.frame.settings } }, world: { ...state.world, llm: known ? state.world.llm : initialState().world.llm } };
     }
   } catch { /* испорченное сохранение: начинаем заново */ }
   const now = new Date().toISOString();

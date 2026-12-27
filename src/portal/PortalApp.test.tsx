@@ -20,7 +20,7 @@ const cloud = (app: Store) => act(() => app.dispatch({ type: 'addCloudMedia', me
 const ready = () => {
   const app = renderApp(<PortalApp />);
   cloud(app);
-  act(() => { app.dispatch({ type: 'signIn', via: 'google' }); app.dispatch({ type: 'newBindCode', code: '1' }); app.dispatch({ type: 'bind', code: '1' }); app.dispatch({ type: 'connectDrive' }); app.dispatch({ type: 'namePerson', id: 'misha', name: 'Миша' }); });
+  act(() => { app.dispatch({ type: 'signIn', via: 'google' }); app.dispatch({ type: 'newBindCode', code: '1' }); app.dispatch({ type: 'bind', code: '1' }); app.dispatch({ type: 'connectGoogle' }); app.dispatch({ type: 'namePerson', id: 'misha', name: 'Миша' }); });
   return app;
 };
 
@@ -64,10 +64,10 @@ it('путь дарителя: Facebook → код → отдельное сог
   bind();
   type('Чья это рамка?', 'Рамка бабушки'); click('Дальше');
   expect(screen.getByRole('button', { name: /Dropbox.*скоро/ })).toBeDisabled();
-  click(/Google Drive.*Подключить/);
-  expect(app.get().frame.drive.connected).toBe(false);
+  click(/Google Фото.*Подключить/);
+  expect(app.get().frame.google.connected).toBe(false);
   click('Разрешить');
-  expect(app.get().frame.drive.connected).toBe(true);
+  expect(app.get().frame.google.connected).toBe(true);
   click('Дальше');
   expect(screen.getByText('Рамка разбирает фото и ищет лица')).toBeInTheDocument();
   await act(async () => { await vi.advanceTimersByTimeAsync(3000); });

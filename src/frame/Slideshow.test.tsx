@@ -73,7 +73,7 @@ describe('показ', () => {
   });
   it('без сети показ идёт, отметка об обновлении видна только с кнопками', () => {
     const app = withPhotos();
-    act(() => app.dispatch({ type: 'connectDrive' }));
+    act(() => app.dispatch({ type: 'connectGoogle' }));
     act(() => app.dispatch({ type: 'setWorld', patch: { online: false, clockOffset: 86_400_000 } }));
     expect(document.body.textContent).not.toMatch(/ошибк|нет сети|интернет|обновлено/i);
     const first = shown();

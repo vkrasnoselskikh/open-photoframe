@@ -14,7 +14,7 @@ const NORMAL_CAPACITY = 128e9;
 
 export function DebugPanel() {
   const world = useApp(s => s.world);
-  const connected = useApp(s => s.frame.drive.connected);
+  const connected = useApp(s => s.frame.google.connected);
   const capacity = useApp(s => s.frame.capacityBytes);
   const used = useApp(s => s.frame.media.reduce((n, m) => n + m.bytes, 0));
   const dispatch = useDispatch();

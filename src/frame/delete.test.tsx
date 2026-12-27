@@ -24,10 +24,10 @@ const start = (n: number) => {
   return { ids: () => app.get().frame.media.map(m => m.id), all: loose(n).map(m => m.id) };
 };
 
-it('фото без альбома видны во вкладке «Все фото»', () => {
+it('фото без альбома видны во вкладке «Фото»', () => {
   start(3);
-  click('Альбомы');
-  expect(screen.getByRole('tab', { name: 'Все фото' })).toHaveAttribute('aria-selected', 'true');
+  click('Фотографии');
+  expect(screen.getByRole('tab', { name: 'Фото' })).toHaveAttribute('aria-selected', 'true');
   expect(screen.getAllByTestId('tile')).toHaveLength(3);
 });
 
@@ -66,7 +66,7 @@ it('удалили последнее фото – рамка предлагае
 
 it('в просмотре после удаления открывается соседнее, после последнего – список', () => {
   const { ids, all } = start(3);
-  click('Альбомы');
+  click('Фотографии');
   tile(1);
   click('Удалить');
   answer('Удалить');
@@ -82,6 +82,7 @@ it('в просмотре после удаления открывается с�
 
 it('удалённое из найденного пропадает из результатов', () => {
   const { all } = start(3);
+  click('Фотографии');
   click('Найти');
   fireEvent.click(screen.getAllByTestId('hint')[0]);
   const found = screen.getAllByTestId('tile').length;
@@ -95,7 +96,7 @@ it('удалённое из найденного пропадает из рез�
 
 it('несколько сразу: выбрать, снять выбор, выбрать все, отменить', () => {
   const { ids, all } = start(4);
-  click('Альбомы');
+  click('Фотографии');
   click('Выбрать');
   expect(screen.getByRole('button', { name: 'Удалить' })).toBeDisabled();
   tile(0); tile(2); tile(0);

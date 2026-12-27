@@ -24,7 +24,7 @@ const connect = async ({ frame, portal }: App) => {
   await portal.getByRole('button', { name: 'Привязать' }).click();
   await portal.getByLabel('Чья это рамка?').fill('Рамка бабушки');
   await portal.getByRole('button', { name: 'Дальше' }).click();
-  await portal.getByRole('button', { name: /Google Drive/ }).click();
+  await portal.getByRole('button', { name: /Google Фото/ }).click();
   await portal.getByRole('button', { name: 'Разрешить' }).click();
   await portal.getByRole('button', { name: 'Дальше' }).click();
   await portal.getByLabel('Кто это?').first().fill('Миша');
@@ -40,11 +40,10 @@ test('1. без входа и интернета: флешка → показ �
   await app.panel.getByLabel('Интернет рамки').uncheck();
   await expect(app.frame.getByRole('heading', { name: 'Добавьте фото' })).toBeVisible();
   await usb(app);
-  await controls(app, 'Альбомы');
-  await app.frame.getByRole('tab', { name: 'Альбомы' }).click();
-  await expect(app.frame.getByRole('button', { name: /Дача/ })).toBeVisible();
-  await app.frame.getByRole('button', { name: 'Назад' }).click();
-  await controls(app, 'Найти');
+  await controls(app, 'Фотографии');
+  await app.frame.getByRole('tab', { name: 'Подборки' }).click();
+  await expect(app.frame.getByRole('button', { name: /Дача/ }).first()).toBeVisible();
+  await app.frame.getByRole('button', { name: 'Найти' }).click();
   await app.frame.getByRole('textbox').fill('собери нашу свадьбу');
   await app.frame.getByRole('button', { name: 'Найти' }).click();
   await expect(app.frame.getByText('Нашлось: 4 фото')).toBeVisible();
@@ -54,12 +53,11 @@ test('1. без входа и интернета: флешка → показ �
   expect(foreign).toEqual([]);
 });
 
-test('2. вход → код → Drive → «Миша» → рамка показывает его свежие фото', async ({ page }) => {
+test('2. вход → код → Google Фото → «Миша» → рамка показывает его свежие фото', async ({ page }) => {
   const app = await open(page);
   await connect(app);
   await expect(app.frame.getByText('Рамка привязана к кабинету')).toBeVisible();
-  await app.frame.getByRole('button', { name: 'Назад' }).click();
-  await app.frame.getByRole('button', { name: 'Назад' }).click();
+  for (let i = 0; i < 3; i++) await app.frame.getByRole('button', { name: 'Назад' }).click();
   await expect(app.frame.locator('.caption')).toContainText('вчера');
   await expect(app.frame.locator('.caption')).toContainText('Миша');
 });
@@ -95,7 +93,8 @@ test('5. подборка сразу и уточнение потом: медл�
   const app = await open(page);
   await usb(app);
   await app.panel.getByLabel('Модель для поиска').selectOption('Gemma 4 E4B, Google');
-  await controls(app, 'Найти');
+  await controls(app, 'Фотографии');
+  await app.frame.getByRole('button', { name: 'Найти' }).click();
   const ask = async () => { await app.frame.getByRole('textbox').fill('собери нашу свадьбу'); await app.frame.getByRole('button', { name: 'Найти' }).click(); };
   await ask();
   await expect(app.frame.getByText('Нашлось: 4 фото')).toBeVisible();

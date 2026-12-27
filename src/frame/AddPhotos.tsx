@@ -18,9 +18,11 @@ const BASE = import.meta.env.BASE_URL;
 export const COPYING = 'photoframe-copying';
 const DEMO_COPY_MS = 1_200;
 
-interface Props { usb: Usb | null; onUsb: (u: Usb | null) => void; onBusy: (b: Busy) => void; onOpen: () => void; onClose: (() => void) | null; gear?: ReactNode; onVideos?: () => void; decode?: ImportOptions['decode']; put?: ImportOptions['put'] }
+interface Props { usb: Usb | null; onUsb: (u: Usb | null) => void; onBusy: (b: Busy) => void; onOpen: () => void; onClose: (() => void) | null;
+  /** Стрелка «Назад»; без неё – то же, что onClose. */
+  onBack?: (() => void) | null; gear?: ReactNode; onVideos?: () => void; decode?: ImportOptions['decode']; put?: ImportOptions['put'] }
 
-export function AddPhotos({ usb, onUsb, onBusy, onOpen, onClose, gear, onVideos, decode, put }: Props) {
+export function AddPhotos({ usb, onUsb, onBusy, onOpen, onClose, onBack = onClose, gear, onVideos, decode, put }: Props) {
   const onboarded = useApp(s => s.frame.onboarded);
   const now = useApp(s => s.world.now);
   const name = useApp(s => s.frame.settings.name);
@@ -61,7 +63,7 @@ export function AddPhotos({ usb, onUsb, onBusy, onOpen, onClose, gear, onVideos,
   return (
     <section className="page">
       <header className="page-head">
-        {onClose && <button aria-label={t.common.back} onClick={onClose}><Icon name="back" /></button>}
+        {onBack && <button aria-label={t.common.back} onClick={onBack}><Icon name="back" /></button>}
         <h1>{t.add.title}</h1><span className="grow" />
         {!onClose && onboarded && <span className="clock">{time.getHours()}:{String(time.getMinutes()).padStart(2, '0')}</span>}
         {gear}

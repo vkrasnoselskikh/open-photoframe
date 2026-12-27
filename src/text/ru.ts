@@ -9,11 +9,11 @@ const gb = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(bytes < 1
 export const t = {
   common: { back: 'Назад', cancel: 'Отмена', save: 'Сохранить', done: 'Готово', close: 'Закрыть', demo: 'демо', soon: 'скоро', whoIsIt: 'Кто это?', person: 'человек' },
 
-  show: { prev: 'Назад', next: 'Вперёд', pause: 'Пауза', play: 'Продолжить', albums: 'Альбомы', ask: 'Найти', add: 'Добавить', updated: (d: string) => `Обновлено ${d}` },
+  show: { prev: 'Назад', next: 'Вперёд', pause: 'Пауза', play: 'Продолжить', photos: 'Фотографии', updated: (d: string) => `Обновлено ${d}` },
 
   add: {
     title: 'Добавьте фото', usb: 'Флешка', usbHint: 'через переходник USB-C', phone: 'С телефона', phoneHint: 'iPhone и Android, без интернета',
-    bluetooth: 'Bluetooth', bluetoothHint: 'только Android', airdrop: 'AirDrop', airdropHint: 'эксперимент', cloud: 'Подключить облако', cloudHint: 'Google Drive', skip: 'Пропустить',
+    bluetooth: 'Bluetooth', bluetoothHint: 'только Android', airdrop: 'AirDrop', airdropHint: 'эксперимент', cloud: 'Подключить облако', cloudHint: 'Google Фото', skip: 'Пропустить',
     usbWait: 'Вставьте флешку в рамку', usbWaitHint: 'Рамка сама найдёт на ней фото', usbPick: 'Выбрать папку',
     usbFound: (n: number) => `На флешке ${n} фото`, usbFoundFiles: (n: number) => `На флешке ${n} ${plural(n, 'файл', 'файла', 'файлов')}`,
     usbEmpty: 'На флешке нет фото и видео', copyAll: 'Скопировать все', orFolder: 'Или только одну папку',
@@ -26,8 +26,8 @@ export const t = {
     bluetoothTitle: 'Отправьте фото по Bluetooth', bluetoothSteps: (name: string) => ['Откройте фото на Android-телефоне', 'Нажмите «Поделиться», затем Bluetooth', `Выберите «${name}»`],
     cloudTitle: 'Подключите облако', cloudSteps: 'Откройте кабинет на телефоне или компьютере и введите код', codeLives: 'Код меняется каждые 10 минут', bound: 'Рамка привязана к кабинету', qr: 'QR-код',
     portalLink: 'Открыть кабинет',
-    fromCloud: 'Из облака', fromCloudHint: 'Google Drive, через кабинет', fromCloudTitle: 'Фото из облака',
-    fromCloudSteps: ['Вы откроете кабинет на своём телефоне и войдёте через Google', 'Введёте там код с экрана рамки', 'Выберете папки, и рамка сама скачает фото, а потом и новые'],
+    fromCloud: 'Из облака', fromCloudHint: 'Google Фото', fromCloudTitle: 'Фото из облака',
+    fromCloudSteps: ['Вы откроете кабинет на своём телефоне и войдёте через Google', 'Введёте там код с экрана рамки', 'Отметите снимки в Google Фото, и рамка скачает их к себе'],
     fromCloudNote: 'Это ещё не готово: рамка пока не умеет скачивать фото из облака. Сейчас их можно добавить с флешки, из памяти устройства или через «Поделиться».',
     usbPickHint: 'Подождите пару секунд, затем нажмите «Выбрать папку» и найдите флешку в списке', files: 'Выбрать файлы', filesHint: 'из памяти или с флешки',
     share: 'Поделиться', shareHint: 'из других приложений', shareTitle: 'Фото из других приложений',
@@ -40,7 +40,10 @@ export const t = {
   send: { title: 'Отправить фото', to: (name: string) => `На рамку «${name}»`, pick: 'Выбрать фото', sending: 'Отправляю…', sent: (n: number) => `Отправлено: ${n} фото`, more: 'Выбрать ещё', privacy: 'Фото идут прямо на рамку по её Wi‑Fi, без интернета.', demo: 'Демо: страница работает в том же браузере, что и рамка.' },
 
   library: {
-    title: 'Альбомы', photos: 'Все фото', people: 'Люди', albums: 'Альбомы', videos: 'Видео', isNew: 'новое', watchAll: 'Включить показ', empty: 'Здесь пока пусто', allPhotos: 'Все фото',
+    title: 'Фотографии', tabs: { photos: 'Фото', collections: 'Подборки' }, add: 'Добавить', search: 'Найти', choose: 'Выберите фото', pickDay: (d: string) => `Выбрать день: ${d}`,
+    albums: 'Альбомы', people: 'Люди', places: 'Места', other: 'Другое', videos: 'Видео', recent: 'Недавно добавленные', isNew: 'новое', watchAll: 'Включить показ', empty: 'Здесь пока пусто', photo: 'Фото',
+    toAlbum: 'В альбом', fromAlbum: 'Убрать из альбома', create: 'Создать', editAlbum: 'Изменить альбом', dropAlbum: 'Удалить альбом', dropHint: 'Сами фото останутся на рамке',
+    albumsHint: 'Выберите фото и нажмите «В альбом»', placesHint: 'Появятся, если в фото записано, где его сняли',
     peopleHint: 'Рамка найдёт людей, когда на ней появятся фото', peopleByHand: 'Откройте любое фото и нажмите «Отметить человека»', count: (n: number) => `${n} фото`, video: 'Видео', from: (name: string) => `От ${name}`,
   },
   remove: {
@@ -64,7 +67,7 @@ export const t = {
     nightSwitch: 'Гасить экран ночью', nightHint: 'Чтобы включить экран ночью, коснитесь его', on: 'Включён', off: 'Выключен', from: 'Погасить в', to: 'Включить в',
     nameFor: 'Имя',
     caption: 'Подпись на фото', showDate: 'Дата', showPlace: 'Место',
-    drive: 'Google Drive', driveYes: 'Подключён', driveNo: 'Не подключён', model: 'Модель для поиска', noModel: 'Не выбрана', modelHint: 'Понимает сложные фразы, когда есть интернет. Без неё работает простой поиск',
+    gphotos: 'Google Фото', gphotosYes: 'Подключено', gphotosNo: 'Не подключено', model: 'Модель для поиска', noModel: 'Не выбрана', modelHint: 'Понимает сложные фразы, когда есть интернет. Без неё работает простой поиск',
     soonHint: 'Подключения ещё не готовы. Здесь вы свяжете рамку со своим кабинетом: оттуда придут фото из облака и модель, которая понимает сложные фразы.',
     usedShort: (a: number) => gb(a), lowShort: 'Мало места', clean: 'Выбрать и удалить фото', used: (a: number, b: number) => `Занято ${gb(a)} из ${gb(b)}`, low: 'Осталось мало места', forever: 'Фото хранятся постоянно', notForever: 'Браузер может стереть фото, если кончится место. Установите рамку как приложение',
     appHint: 'Рамка откроется на весь экран и появится среди приложений', install: 'Установить приложение',
@@ -77,8 +80,8 @@ export const t = {
     loginTitle: 'Настройте рамку для близких', loginText: 'Подключите облако и выберите, кого рамка будет показывать. Фото хранятся на самой рамке.', google: 'Войти через Google', facebook: 'Войти через Facebook', signOut: 'Выйти',
     bindTitle: 'Введите код с экрана рамки', bindHint: 'На рамке: «Добавьте фото» → «Подключить облако»', code: 'Код рамки', bind: 'Привязать', nameTitle: 'Чья это рамка?', namePlaceholder: 'Например, рамка бабушки',
     wrong: 'Такого кода нет. Проверьте цифры на рамке', expired: 'Код устарел. Возьмите новый на рамке', offlineBind: 'Рамка не в сети. Подключите её к Wi‑Fi и попробуйте снова',
-    sourcesTitle: 'Откуда брать фото', drive: 'Google Drive', connect: 'Подключить', connected: 'Подключён', consent: 'Google отдельно спросит разрешение на просмотр файлов.', consentTitle: 'Доступ к Google Drive', consentText: 'Рамка сможет только смотреть файлы. Изменить или удалить их она не сможет.', allow: 'Разрешить', other: ['Яндекс Диск', 'Dropbox', 'OneDrive'],
-    folders: 'Какие папки показывать', foldersAll: 'Все папки', next: 'Дальше', skip: 'Пока пропустить',
+    sourcesTitle: 'Откуда брать фото', gphotos: 'Google Фото', connect: 'Подключить', connected: 'Подключено', consentTitle: 'Доступ к Google Фото', consentText: 'Рамка сможет только смотреть фото. Изменить или удалить их она не сможет.', allow: 'Разрешить', other: ['Google Drive', 'Яндекс Диск', 'Dropbox', 'OneDrive'],
+    folders: 'Какие альбомы показывать', foldersAll: 'Все альбомы', next: 'Дальше', skip: 'Пока пропустить',
     processing: 'Рамка разбирает фото и ищет лица', processingHint: 'Это происходит на самой рамке',
     peopleTitle: 'Кто на этих фото?', peopleHint: 'Подпишите тех, кого знаете. Рамка пришлёт сюда только маленькие вырезки лиц.', whomTitle: 'Кого показывать на рамке?', everyone: 'Всех',
     online: 'В сети', offline: 'Не в сети', photos: (n: number) => `${n} фото`, updated: (d: string) => `обновлена ${d}`, neverUpdated: 'облако ещё не подключено', pending: 'Применится, когда рамка будет в сети',
@@ -90,7 +93,7 @@ export const t = {
 
   debug: {
     title: 'Панель отладки', internet: 'Интернет рамки', on: 'есть', off: 'нет', usbDemo: 'Вставить демо-флешку', usbOwn: 'Вставить свою папку',
-    fresh: 'Новые фото в Drive', freshHint: 'Drive ещё не подключён', bluetooth: 'Прислать по Bluetooth', greeting: 'Пришло поздравление', date: 'Сегодня', today: 'Вернуть сегодня', llm: 'Модель для поиска',
-    screen: 'Экран', rotate: 'Повернуть', full: 'Память почти заполнена', reset: 'Сбросить к первому включению', frame: 'Рамка', portal: 'Кабинет', openSeparately: 'Открыть отдельно', note: 'Имитируются вход, Drive, передача, лица и модель. Поиск, загрузка файлов и хранение настоящие.',
+    fresh: 'Новые фото в Google Фото', freshHint: 'Google Фото ещё не подключено', bluetooth: 'Прислать по Bluetooth', greeting: 'Пришло поздравление', date: 'Сегодня', today: 'Вернуть сегодня', llm: 'Модель для поиска',
+    screen: 'Экран', rotate: 'Повернуть', full: 'Память почти заполнена', reset: 'Сбросить к первому включению', frame: 'Рамка', portal: 'Кабинет', openSeparately: 'Открыть отдельно', note: 'Имитируются вход, Google Фото, передача, лица и модель. Поиск, загрузка файлов и хранение настоящие.',
   },
 };

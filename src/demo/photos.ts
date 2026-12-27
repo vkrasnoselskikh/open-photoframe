@@ -39,7 +39,7 @@ function build(id: string, [scene, people, , place]: Row, date: string, seed: nu
   const ago = Number(now.slice(0, 4)) - Number(date.slice(0, 4));
   const ids = people ? people.split(',') : [];
   return {
-    id, hash: id, kind: 'photo', source: 'drive', folder: FOLDERS[scene], place, topics: TOPICS[scene] ?? [], personIds: ids,
+    id, hash: id, kind: 'photo', source: 'google', folder: FOLDERS[scene], place, topics: TOPICS[scene] ?? [], personIds: ids,
     takenAt: `${date}T09:00:${String(seed % 60).padStart(2, '0')}`, addedAt: now, bytes: 3_200_000 + (seed * 137_911) % 2_400_000,
     src: { type: 'demo', art: artKey({ scene, seed, season: seasonOf(date), people: ids.map(p => ({ id: p, age: Math.max(1, AGE_NOW[p] - ago) })) }) },
   };

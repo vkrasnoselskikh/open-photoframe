@@ -6,7 +6,7 @@ import type { Action, AppState, Media } from './types';
 const T = (hhmm: string) => `2026-05-10T${hhmm}:00.000Z`;
 const photo = (id: string, extra: Partial<Media> = {}): Media => ({
   id, kind: 'photo', src: { type: 'demo', art: id }, takenAt: T('08:00'), addedAt: T('09:00'),
-  topics: [], personIds: [], source: 'drive', hash: `h-${id}`, bytes: 1, ...extra,
+  topics: [], personIds: [], source: 'google', hash: `h-${id}`, bytes: 1, ...extra,
 });
 const start = (): AppState => {
   const s = initialState(T('10:00'));
@@ -85,29 +85,29 @@ describe('привязка', () => {
     expect(run(late, { type: 'bind', code: '482913' })).toBe(late);
   });
   it('отвязка оставляет фото, но отключает облако дарителя', () => {
-    const s = run(bound(), { type: 'addMedia', media: [photo('a')] }, { type: 'connectDrive' }, { type: 'unbind' });
+    const s = run(bound(), { type: 'addMedia', media: [photo('a')] }, { type: 'connectGoogle' }, { type: 'unbind' });
     expect(s.frame.media).toHaveLength(1);
     expect(s.frame.boundTo).toBeNull();
-    expect(s.frame.drive.connected).toBe(false);
+    expect(s.frame.google.connected).toBe(false);
   });
 });
 
 describe('облако', () => {
-  it('подключённый Drive отдаёт фото, удаление в облаке их не удаляет', () => {
-    let s = run(bound(), { type: 'addCloudMedia', media: [photo('a')] }, { type: 'connectDrive' });
+  it('подключённое Google Фото отдаёт фото, удаление в облаке их не удаляет', () => {
+    let s = run(bound(), { type: 'addCloudMedia', media: [photo('a')] }, { type: 'connectGoogle' });
     expect(s.frame.media).toHaveLength(1);
     s = run({ ...s, world: { ...s.world, cloud: [] } }, { type: 'sync' });
     expect(s.frame.media).toHaveLength(1);
   });
   it('без сети новые фото ждут', () => {
-    let s = run(bound(), { type: 'connectDrive' }, { type: 'setWorld', patch: { online: false } }, { type: 'addCloudMedia', media: [photo('a')] });
+    let s = run(bound(), { type: 'connectGoogle' }, { type: 'setWorld', patch: { online: false } }, { type: 'addCloudMedia', media: [photo('a')] });
     expect(s.frame.media).toHaveLength(0);
     s = run(s, { type: 'setWorld', patch: { online: true } });
     expect(s.frame.media).toHaveLength(1);
   });
   it('берёт только выбранные папки', () => {
     const s = run(bound(), { type: 'changeSettings', from: 'portal', patch: { folders: ['Дача'] } },
-      { type: 'addCloudMedia', media: [photo('a', { folder: 'Дача' }), photo('b', { folder: 'Работа' })] }, { type: 'connectDrive' });
+      { type: 'addCloudMedia', media: [photo('a', { folder: 'Дача' }), photo('b', { folder: 'Работа' })] }, { type: 'connectGoogle' });
     expect(s.frame.media.map(m => m.id)).toEqual(['a']);
   });
   it('поздравление, отправленное без сети, приходит позже', () => {
@@ -122,17 +122,17 @@ describe('облако', () => {
 });
 
 describe('выбранные папки', () => {
-  const drive = () => run(bound(), { type: 'addCloudMedia', media: [photo('a', { folder: 'Дача' }), photo('b', { folder: 'Работа' })] }, { type: 'connectDrive' });
+  const google = () => run(bound(), { type: 'addCloudMedia', media: [photo('a', { folder: 'Дача' }), photo('b', { folder: 'Работа' })] }, { type: 'connectGoogle' });
   const only = (folders: string[]): Action => ({ type: 'changeSettings', from: 'portal', patch: { folders } });
   const shown = (s: AppState) => showPlaylist(s.frame).map(x => x.id).sort();
   it('действуют и на уже скопированное, выбор можно вернуть', () => {
-    const s = run(drive(), only(['Дача']));
+    const s = run(google(), only(['Дача']));
     expect(shown(s)).toEqual(['a']);
     expect(visibleMedia(s.frame, s.world.now).map(x => x.id)).toEqual(['a']);
     expect(shown(run(s, only([])))).toEqual(['a', 'b']);
   });
-  it('не прячут фото с флешки, даже если такое же есть в Drive', () => {
-    const s = run(drive(), only(['Дача']), { type: 'addMedia', media: [photo('u', { hash: 'h-b', source: 'usb', folder: 'Работа' })] });
+  it('не прячут фото с флешки, даже если такое же есть в Google Фото', () => {
+    const s = run(google(), only(['Дача']), { type: 'addMedia', media: [photo('u', { hash: 'h-b', source: 'usb', folder: 'Работа' })] });
     expect(shown(s)).toEqual(['a', 'b']);
   });
 });
@@ -157,9 +157,16 @@ describe('удаление фото', () => {
     expect(s.frame.greetings).toEqual([]);
   });
   it('удалённое не возвращается из облака, но его можно принести снова самому', () => {
-    let s = run(bound(), { type: 'addCloudMedia', media: [photo('a'), photo('b')] }, { type: 'connectDrive' }, { type: 'deleteMedia', ids: ['a'] }, { type: 'sync' });
+    let s = run(bound(), { type: 'addCloudMedia', media: [photo('a'), photo('b')] }, { type: 'connectGoogle' }, { type: 'deleteMedia', ids: ['a'] }, { type: 'sync' });
     expect(s.frame.media.map(m => m.id)).toEqual(['b']);
     s = run(s, { type: 'addMedia', media: [photo('a', { source: 'usb' })] });
     expect(s.frame.media.map(m => m.id)).toEqual(['b', 'a']);
   });
+});
+
+it('переименованный альбом папки пополняется из той же папки, а не раздваивается', () => {
+  let s = reducer(initialState('2026-12-27T12:00:00'), { type: 'addMedia', media: [photo('a', { folder: 'DCIM' })] });
+  s = reducer(s, { type: 'saveAlbum', album: { ...s.frame.albums[0], name: 'Лето' } });
+  s = reducer(s, { type: 'addMedia', media: [photo('b', { folder: 'DCIM' })] });
+  expect(s.frame.albums.map(a => [a.name, a.mediaIds])).toEqual([['Лето', ['a', 'b']]]);
 });

@@ -93,7 +93,7 @@ export function Settings({ onClose, onWatch, onPlaying }: Props) {
     </Group>,
     links: () => <>
       <Group note={kiosk ? t.settings.soonHint : t.settings.modelHint}>
-        <Fact label={t.settings.drive} value={kiosk ? t.common.soon : frame.drive.connected ? t.settings.driveYes : t.settings.driveNo} />
+        <Fact label={t.settings.gphotos} value={kiosk ? t.common.soon : frame.google.connected ? t.settings.gphotosYes : t.settings.gphotosNo} />
         <Fact label={t.settings.model} value={kiosk ? t.common.soon : llm === 'none' ? t.settings.noModel : MODELS[llm].name} />
       </Group>
       {!kiosk && <Group><div className="line usage"><BindCode /></div></Group>}

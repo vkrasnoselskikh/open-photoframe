@@ -8,7 +8,7 @@ const isDue = (g: Greeting, now: string) => g.showOn === null || g.showOn <= day
 
 /** Выбор папок в кабинете касается только фото из облака. */
 export const inChosenFolders = ({ settings: { folders } }: FrameState, m: Media) =>
-  m.source !== 'drive' || folders.length === 0 || (m.folder !== undefined && folders.includes(m.folder));
+  m.source !== 'google' || folders.length === 0 || (m.folder !== undefined && folders.includes(m.folder));
 
 /** Всё, кроме невыбранных папок и видео из поздравлений, чей день ещё не наступил. */
 export function visibleMedia(f: FrameState, now: string): Media[] {
@@ -63,4 +63,18 @@ export function isNight(night: { on: boolean; from: string; to: string }, now: s
   const d = new Date(now);
   const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   return night.from < night.to ? time >= night.from && time < night.to : time >= night.from || time < night.to;
+}
+
+/** Лента по дням; media уже от новых к старым, фото без даты – последней группой. */
+export function byDay(media: Media[], now: string): { id: string; date: string; places: string; items: Media[] }[] {
+  const days = new Map<string, Media[]>();
+  for (const m of media) {
+    const id = m.takenAt ? day(m.takenAt) : '';
+    const items = days.get(id);
+    if (items) items.push(m); else days.set(id, [m]);
+  }
+  return [...days].map(([id, items]) => {
+    const date = id ? relativeDay(id, now) : 'без даты';
+    return { id, items, date: date[0].toUpperCase() + date.slice(1), places: [...new Set(items.flatMap(m => m.place ?? []))].slice(0, 2).join(', ') };
+  });
 }

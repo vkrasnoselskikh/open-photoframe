@@ -111,7 +111,7 @@ describe('разделы настроек', () => {
     act(() => app.dispatch({ type: 'setWorld', patch: { llm } }));
     page(/^Подключения/);
     expect(screen.getByText('Модель для поиска').parentElement).toHaveTextContent(name);
-    expect(screen.getByText('Google Drive').parentElement).toHaveTextContent('Не подключён');
+    expect(screen.getByText('Google Фото').parentElement).toHaveTextContent('Не подключено');
   });
   it('о нехватке места видно сразу в списке разделов', () => {
     const app = open();

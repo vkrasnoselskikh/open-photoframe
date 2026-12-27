@@ -23,7 +23,7 @@ export interface Media {
 
 /** name === null – лицо найдено, но ещё не названо. */
 export interface Person { id: Id; name: string | null }
-export interface Album { id: Id; name: string; mediaIds: Id[]; origin: 'folder' | 'ask';
+export interface Album { id: Id; name: string; mediaIds: Id[]; origin: 'folder' | 'ask' | 'hand';
   /** Фраза, из которой собран альбом. */
   asked?: string }
 /** showOn – день (YYYY-MM-DD), раньше которого поздравление скрыто. */
@@ -53,7 +53,7 @@ export interface FrameState {
   greetings: Greeting[];
   settings: FrameSettings;
   settingsChangedAt: Partial<Record<keyof FrameSettings, string>>;
-  drive: { connected: boolean; lastSyncAt: string | null };
+  google: { connected: boolean; lastSyncAt: string | null };
   bindCode: { code: string; expiresAt: string } | null;
   boundTo: Id | null;
   capacityBytes: number;
@@ -103,7 +103,7 @@ export type Action =
   | { type: 'unbind' }
   | { type: 'signIn'; via: Provider }
   | { type: 'signOut' }
-  | { type: 'connectDrive' }
+  | { type: 'connectGoogle' }
   | { type: 'sync' }
   | { type: 'sendGreeting'; greeting: Greeting; media: Media }
   | { type: 'setGreeting'; id: Id; status: Greeting['status'] };

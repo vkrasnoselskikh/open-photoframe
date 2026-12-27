@@ -68,7 +68,7 @@ it('в настройках подключения честно помечены
     renderApp(<Settings onClose={nop} onWatch={nop} onPlaying={nop} />, kiosk);
     expect(await screen.findByText('Мало места')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Подключения.*скоро/ }));
-    expect(screen.getByText('Google Drive').parentElement).toHaveTextContent('скоро');
+    expect(screen.getByText('Google Фото').parentElement).toHaveTextContent('скоро');
     expect(screen.getByText('Модель для поиска').parentElement).toHaveTextContent('скоро');
     expect(document.querySelector('.code')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Назад' }));
@@ -82,13 +82,13 @@ it('в настройках подключения честно помечены
 it('не обещает найти людей сама', () => {
   renderApp(<Library onClose={nop} onWatch={nop} onPlaying={nop} />, kiosk);
   expect(screen.queryByText(/Рамка найдёт людей/)).toBeNull();
-  fireEvent.click(screen.getByRole('tab', { name: 'Люди' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Подборки' }));
   expect(screen.getByText(/Отметить человека/)).toBeInTheDocument();
 });
 
 const jpg = (n: number) => new File([`${n}`], `${n}.jpg`, { type: 'image/jpeg' });
 const wait = (s: number) => act(() => { vi.advanceTimersByTime(s * 1000); });
-const show = () => { const app = renderApp(<FrameApp />, kiosk); act(() => { app.dispatch({ type: 'addMedia', media: demoPhotos('2026-05-10T12:00:00') }); }); fireEvent.click(screen.getByTestId('show')); fireEvent.click(screen.getByRole('button', { name: 'Добавить' })); };
+const show = () => { const app = renderApp(<FrameApp />, kiosk); act(() => { app.dispatch({ type: 'addMedia', media: demoPhotos('2026-05-10T12:00:00') }); }); fireEvent.click(screen.getByTestId('show')); fireEvent.click(screen.getByRole('button', { name: 'Фотографии' })); fireEvent.click(screen.getByRole('button', { name: 'Добавить' })); };
 
 it('пока открыт выбор файлов, рамка ждёт; после отмены возвращается к показу', () => {
   vi.useFakeTimers();

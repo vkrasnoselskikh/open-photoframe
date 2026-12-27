@@ -18,7 +18,7 @@ export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Med
   const now = useApp(s => s.world.now);
   const settings = useApp(s => s.frame.settings);
   const seconds = settings.secondsPerPhoto;
-  const drive = useApp(s => s.frame.drive);
+  const google = useApp(s => s.frame.google);
   const [currentId, setCurrentId] = useState(playlist[0].id);
   const [controls, setControls] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -74,7 +74,7 @@ export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Med
       {controls && (
         <div className="controls" onClick={e => e.stopPropagation()}>
           <div className="controls-top">
-            {drive.lastSyncAt && <span className="quiet">{t.show.updated(relativeDay(drive.lastSyncAt, now))}</span>}
+            {google.lastSyncAt && <span className="quiet">{t.show.updated(relativeDay(google.lastSyncAt, now))}</span>}
             <button className="round" aria-label={t.remove.one} onClick={() => setDeleting(current)}><Icon name="trash" /></button>
             {gear}
           </div>
@@ -84,9 +84,7 @@ export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Med
             <button className="round" aria-label={paused ? t.show.play : t.show.pause} onClick={() => setPaused(p => !p)}><Icon name={paused ? 'play' : 'pause'} /></button>
             <button className="round" aria-label={t.show.next} onClick={() => step(1)}><Icon name="next" /></button>
             <span className="grow" />
-            <button className="big" onClick={() => go('add')}><Icon name="plus" />{t.show.add}</button>
-            <button className="big" onClick={() => go('library')}><Icon name="albums" />{t.show.albums}</button>
-            <button className="big primary" onClick={() => go('ask')}><Icon name="search" />{t.show.ask}</button>
+            <button className="big primary" onClick={() => go('library')}><Icon name="albums" />{t.show.photos}</button>
           </div>
         </div>
       )}

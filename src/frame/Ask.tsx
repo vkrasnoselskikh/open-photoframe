@@ -83,7 +83,7 @@ export function Ask({ onClose, onWatch, onPlaying, llm }: Props) {
             {saved ? <span>{t.ask.saved}</span> : naming === null && <button onClick={() => setNaming(asked)}>{t.ask.saveAlbum}</button>}
           </div>
           {naming !== null && <form className="ask-line" onSubmit={e => { e.preventDefault(); save(); }}><input aria-label={t.ask.albumName} value={naming} maxLength={60} onChange={e => setNaming(e.target.value)} /><button type="submit" className="primary">{t.common.save}</button></form>}
-          <div className="grid">{found.map(m => <button key={m.id} className="tile" data-testid="tile" aria-label={m.place ?? t.library.allPhotos} onClick={() => setViewing({ id: m.id, list: found })}><Lazy><MediaImage media={m} /></Lazy></button>)}</div>
+          <div className="grid">{found.map(m => <button key={m.id} className="tile" data-testid="tile" aria-label={m.place ?? t.library.photo} onClick={() => setViewing({ id: m.id, list: found })}><Lazy><MediaImage media={m} /></Lazy></button>)}</div>
         </>}
         {asked !== null && found.length === 0 && (refining
           ? <div className="center" role="status"><h2>{t.ask.thinking}</h2></div>

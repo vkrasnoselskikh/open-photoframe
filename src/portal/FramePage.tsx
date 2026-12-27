@@ -27,7 +27,7 @@ export function FramePage() {
         <h1>{settings.name}</h1>
         <p className="line"><span className={online ? 'status on' : 'status'}>{online ? t.portal.online : t.portal.offline}</span>
           <span>{t.portal.photos(frame.media.filter(m => m.kind === 'photo' && inChosenFolders(frame, m)).length)}</span>
-          <span className="muted">{frame.drive.lastSyncAt ? t.portal.updated(relativeDay(frame.drive.lastSyncAt, now)) : t.portal.neverUpdated}</span></p>
+          <span className="muted">{frame.google.lastSyncAt ? t.portal.updated(relativeDay(frame.google.lastSyncAt, now)) : t.portal.neverUpdated}</span></p>
         <Waits field="name" />
       </div>
 

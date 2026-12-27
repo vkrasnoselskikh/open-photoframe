@@ -108,6 +108,7 @@ test('новая версия ждёт минуту покоя и не прер�
   await ready(page);
   await addPhotos(page, 'red');
   await page.getByTestId('show').click({ position: { x: 200, y: 200 } });
+  await page.getByRole('button', { name: 'Фотографии' }).click();
   await page.getByRole('button', { name: 'Добавить' }).click();
   await site.release('Вторая');
   expect(await update(page)).toBe(true);
@@ -130,6 +131,7 @@ test('обновление ждёт, пока занята другая вкла
   const other = await context.newPage();
   await other.goto(site.url);
   await other.getByTestId('show').click({ position: { x: 200, y: 200 } });
+  await other.getByRole('button', { name: 'Фотографии' }).click();
   await other.getByRole('button', { name: 'Добавить' }).click();
   const chooser = other.waitForEvent('filechooser');
   await other.getByRole('button', { name: /Выбрать файлы/ }).click();
@@ -141,6 +143,7 @@ test('обновление ждёт, пока занята другая вкла
   await expect(other.getByRole('heading', { name: 'Добавьте фото' })).toBeVisible();
   await expect(page).toHaveTitle('Фоторамка');
   await other.locator('input[accept]').dispatchEvent('cancel');
+  await other.getByRole('button', { name: 'Назад' }).click();
   await other.getByRole('button', { name: 'Назад' }).click();
   await page.clock.fastForward(61_000);
   await expect(page).toHaveTitle('Вторая');
@@ -227,7 +230,7 @@ test('удалённое фото не возвращается после пе�
   await page.reload();
   await expect(page.locator('img.whole')).toBeVisible();
   await page.getByTestId('show').click({ position: { x: 200, y: 200 } });
-  await page.getByRole('button', { name: 'Альбомы' }).click();
+  await page.getByRole('button', { name: 'Фотографии' }).click();
   await expect(page.getByTestId('tile')).toHaveCount(1);
 });
 
@@ -244,10 +247,20 @@ for (const [name, width, height] of [['телефон', 360, 640], ['телеф�
     await addPhotos(page, ...Array.from({ length: 24 }, (_, i) => `hsl(${i * 15} 80% 50%)`));
     await page.getByTestId('show').click({ position: { x: 150, y: 100 } });
     expect(await broken()).toEqual([]);
-    const ask = await page.getByRole('button', { name: 'Найти' }).boundingBox();
+    const ask = await page.getByRole('button', { name: 'Фотографии' }).boundingBox();
     expect(ask!.y + ask!.height).toBeLessThanOrEqual(height);
-    await page.getByRole('button', { name: 'Альбомы' }).click();
+    await page.getByRole('button', { name: 'Фотографии' }).click();
     expect(await broken()).toEqual([]);
+    await page.getByRole('button', { name: 'Выбрать', exact: true }).click();
+    await page.getByTestId('tile').first().click();
+    expect(await broken()).toEqual([]);
+    await page.getByRole('button', { name: 'В альбом' }).click();
+    await page.getByLabel('Название альбома').fill('Проверка');
+    await page.getByRole('button', { name: 'Создать' }).click();
+    await page.getByRole('tab', { name: 'Подборки' }).click();
+    await expect(page.getByRole('button', { name: /^Проверка/ })).toBeVisible();
+    expect(await broken()).toEqual([]);
+    await page.getByRole('tab', { name: 'Фото', exact: true }).click();
     await page.getByTestId('tile').last().click();
     expect(await broken()).toEqual([]);
     expect(await page.getByTestId('viewer').boundingBox()).toEqual({ x: 0, y: 0, width, height });
@@ -275,6 +288,7 @@ test('без сети рамка по координатам в фото под�
   await page.getByRole('button', { name: 'Смотреть' }).click();
   await expect(page.getByText(/ · Кемер, Турция$/)).toBeVisible();
   await page.getByTestId('show').click();
+  await page.getByRole('button', { name: 'Фотографии' }).click();
   await page.getByRole('button', { name: 'Найти' }).click();
   await page.getByRole('textbox').fill('Турция');
   await page.getByRole('button', { name: 'Найти' }).click();

@@ -11,7 +11,7 @@ import { Ask } from './Ask';
 import { GreetingCard } from './Greeting';
 import { Decor } from './Decor';
 import { Icon } from './icons';
-import { Library } from './Library';
+import { Library, type Tab } from './Library';
 import { VideoScreen } from './VideoView';
 import { AddPhotos, COPYING, type Busy, type Usb } from './AddPhotos';
 import { Settings } from './Settings';
@@ -33,6 +33,7 @@ export function FrameApp() {
   const [notice, setNotice] = useState<'copy' | 'share' | null>(() =>
     !kiosk ? null : new URLSearchParams(location.search).has('share') ? 'share' : localStorage.getItem(COPYING) ? 'copy' : null);
   const [screen, setScreen] = useState<Screen>('show');
+  const [tab, setTab] = useState<Tab>('photos');
   const [awake, setAwake] = useState(false);
   const [usb, setUsb] = useState<Usb | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
@@ -40,7 +41,7 @@ export function FrameApp() {
   const [video, setVideo] = useState<Id | null>(null);
   const [playing, setPlaying] = useState(false);
   const dispatch = useDispatch();
-  const home = () => { setScreen('show'); setAlbum(null); setVideo(null); setPlaying(false); setAwake(false); setUsb(null); setBusy(null); setNotice(null); };
+  const home = () => { setScreen('show'); setTab('photos'); setAlbum(null); setVideo(null); setPlaying(false); setAwake(false); setUsb(null); setBusy(null); setNotice(null); };
   useIdle(busy === 'pick' ? PICK_IDLE_MS : busy === 'wait' ? WAIT_IDLE_MS : IDLE_MS, (screen !== 'show' || awake || video !== null || notice !== null) && busy !== 'copy' && !playing, home);
 
   useEffect(() => {
@@ -86,10 +87,10 @@ export function FrameApp() {
       {screen === 'show' && !empty && (chosen.length
         ? <Slideshow key={album!.title} title={album!.title} playlist={chosen} go={setScreen} gear={gear} onLoop={() => setAlbum(null)} />
         : <Slideshow key="fresh" title={whom} playlist={fresh} go={setScreen} gear={gear} />)}
-      {screen === 'library' && <Library onClose={home} onWatch={watch} onPlaying={setPlaying} />}
-      {screen === 'ask' && <Ask onClose={home} onWatch={watch} onPlaying={setPlaying} />}
+      {screen === 'library' && <Library tab={tab} onTab={setTab} onAdd={() => setScreen('add')} onSearch={() => setScreen('ask')} onClose={home} onWatch={watch} onPlaying={setPlaying} />}
+      {screen === 'ask' && <Ask onClose={() => setScreen('library')} onWatch={watch} onPlaying={setPlaying} />}
       {screen === 'settings' && <Settings onClose={home} onWatch={watch} onPlaying={setPlaying} />}
-      {(screen === 'add' || (screen === 'show' && empty)) && <AddPhotos usb={usb} onUsb={setUsb} onBusy={setBusy} onOpen={() => setScreen('add')} onClose={empty ? null : home} gear={gear} onVideos={empty && visibleVideos(frame, now).length ? () => { setUsb(null); setScreen('library'); } : undefined} />}
+      {(screen === 'add' || (screen === 'show' && empty)) && <AddPhotos usb={usb} onUsb={setUsb} onBusy={setBusy} onOpen={() => setScreen('add')} onClose={empty ? null : home} onBack={empty ? null : () => { setUsb(null); setBusy(null); setScreen('library'); }} gear={gear} onVideos={empty && visibleVideos(frame, now).length ? () => { setUsb(null); setScreen('library'); } : undefined} />}
       {film && <VideoScreen media={film} onPlaying={setPlaying} onClose={() => { setVideo(null); setPlaying(false); }} />}
       {greeting && !film && busy === null && !playing && (
         <GreetingCard from={greeting.from}
