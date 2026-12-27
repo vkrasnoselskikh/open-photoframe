@@ -155,6 +155,12 @@
 .line.usage { flex-direction: column; align-items: flex-start; padding: 1em 1.1em; }
 .line.usage .progress { width: 100%; background: var(--night); }
 .line .qr { width: 9em; height: 9em; }
+.connect { display: flex; align-items: center; gap: 1.6em; text-align: left; }
+.connect .qr { flex: none; width: 10em; height: 10em; }
+.connect > div { display: grid; gap: 0.7em; min-width: 0; }
+.connect .quiet { overflow-wrap: anywhere; }
+.card:has(.connect) { max-width: 42em; }
+@media (max-width: 600px) { .connect { flex-direction: column; } }
 .switch { width: 2.6em; height: 1.5em; border-radius: 1em; background: #6a645d; position: relative; flex: none; transition: background 0.15s; }
 .switch::after { content: ''; position: absolute; top: 0.15em; left: 0.15em; width: 1.2em; height: 1.2em; border-radius: 50%; background: var(--paper); transition: transform 0.15s; }
 [aria-checked='true'] > .switch { background: var(--sun); }

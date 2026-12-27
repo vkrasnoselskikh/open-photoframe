@@ -4,7 +4,9 @@ import { inChosenFolders } from '../domain/selectors';
 import { folderOf, importFiles, looksLikeMedia, pick, saveMedia, type ImportOptions, type ImportResult, type Picked } from '../services/importer';
 import { useApp, useDispatch, useKiosk, useStore } from '../store/store';
 import { t } from '../text/ru';
+import { useLink } from '../kiosk/link';
 import { BindCode } from './BindCode';
+import { Connect } from './Connect';
 import { Icon, type IconName } from './icons';
 import { Qr } from './Qr';
 
@@ -28,6 +30,7 @@ export function AddPhotos({ usb, onUsb, onBusy, onOpen, onClose, onBack = onClos
   const name = useApp(s => s.frame.settings.name);
   const dispatch = useDispatch();
   const kiosk = useKiosk();
+  const link = useLink();
   const files = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<Step>('ways');
   const go = (s: Step) => { setStep(s); onOpen(); onBusy(s === 'phone' || s === 'bluetooth' || s === 'cloud' ? 'wait' : null); };
@@ -45,7 +48,8 @@ export function AddPhotos({ usb, onUsb, onBusy, onOpen, onClose, onBack = onClos
           {step === 'share' && <><Icon name="share" /><Steps items={t.add.shareSteps} /><p className="quiet">{t.add.shareNote}</p></>}
           {step === 'phone' && <><div className="row"><Qr text={`${location.origin}${BASE}debug/send`} /><Steps items={t.add.phoneSteps} /></div><a className="quiet" href={`${BASE}debug/send`} target="_blank" rel="noreferrer">{t.add.phoneLink}</a><Received source="phone" onWatch={onClose} /></>}
           {step === 'bluetooth' && <><Steps items={t.add.bluetoothSteps(name)} /><Received source="bluetooth" onWatch={onClose} /></>}
-          {step === 'cloud' && kiosk && <><Icon name="cloud" /><Steps items={t.add.fromCloudSteps} /><p className="quiet">{t.add.fromCloudNote}</p></>}
+          {step === 'cloud' && link && <Connect link={link} />}
+          {step === 'cloud' && kiosk && !link && <><Icon name="cloud" /><Steps items={t.add.fromCloudSteps} /><p className="quiet">{t.add.fromCloudNote}</p></>}
           {step === 'cloud' && !kiosk && <><BindCode /><a className="quiet" href={`${BASE}debug/portal`} target="_blank" rel="noreferrer">{t.add.portalLink}</a></>}
         </div></div>
       </section>
@@ -70,7 +74,7 @@ export function AddPhotos({ usb, onUsb, onBusy, onOpen, onClose, onBack = onClos
       </header>
       <div className="ways">
         {ways.map(([id, icon, title, hint]) => (
-          <button key={id} className="way" disabled={id === 'airdrop'} onClick={() => { if (id === 'files') openPicker(files.current!, on => onBusy(on ? 'pick' : null)); else if (id !== 'airdrop') go(id); }}><Icon name={icon} />{title} <small>{hint}</small>{kiosk && id === 'cloud' && <span className="soon">{t.common.soon}</span>}<Icon name="next" /></button>
+          <button key={id} className="way" disabled={id === 'airdrop'} onClick={() => { if (id === 'files') openPicker(files.current!, on => onBusy(on ? 'pick' : null)); else if (id !== 'airdrop') go(id); }}><Icon name={icon} />{title} <small>{hint}</small>{kiosk && !link && id === 'cloud' && <span className="soon">{t.common.soon}</span>}<Icon name="next" /></button>
         ))}
       </div>
       {kiosk && <input ref={files} type="file" multiple hidden accept="image/*,video/*" onChange={e => { const picked = pick(e.target.files ?? []); e.target.value = ''; onBusy(null); if (picked.length) { onOpen(); onUsb({ files: picked, from: 'files' }); } }} />}

@@ -45,3 +45,5 @@
 .bar { height: 10px; border-radius: 5px; background: #cfdad2; overflow: hidden; }
 .bar > div { height: 100%; background: var(--teal); animation: fill 2.5s linear both; }
 @keyframes fill { from { width: 0; } to { width: 100%; } }
+.portal a.button { text-decoration: none; }
+.portal .content a:not(.button) { color: var(--teal); font-weight: 600; }

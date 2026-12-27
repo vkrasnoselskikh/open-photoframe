@@ -5,3 +5,6 @@ playwright-report
 .superpowers
 *.tsbuildinfo
 dist-kiosk
+dist-server
+data
+.env

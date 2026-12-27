@@ -9,8 +9,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "server": "node server/main.ts",
     "test": "vitest run",
-    "e2e": "npm run build && BASE_PATH=/kiosk/ vite build --outDir dist-kiosk && playwright test"
+    "e2e": "npm run build && BASE_PATH=/kiosk/ vite build --outDir dist-kiosk && VITE_SERVER=/ vite build --outDir dist-server && playwright test"
   },
   "dependencies": {
     "@fontsource-variable/jost": "^6.0.0",

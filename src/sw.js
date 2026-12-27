@@ -41,6 +41,8 @@ self.addEventListener('fetch', e => {
   const url = new URL(request.url);
   if (!url.href.startsWith(HOME)) return;
   if (request.method === 'POST' && url.href === new URL('share', HOME).href) return e.respondWith(receive(request));
+  // Кабинет и вход живут на том же адресе, но это не рамка: им нужна сеть.
+  if (/^(api|auth|cabinet)(\/|$)/.test(url.pathname.slice(new URL(HOME).pathname.length))) return;
   if (request.method !== 'GET') return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);

@@ -158,6 +158,7 @@ describe('Google Фото', () => {
     }
     expect(google.sessions.size).toBe(0);
     expect(await items(c.frame.token)).toEqual([]);
+    expect(await (await c.me.go('/api/frames')).json()).toMatchObject({ frames: [{ name: 'Рамка бабушки', pick: { state: 'done', total: 3, left: 0 } }] });
   });
   it('кабинет закрыли сразу после выбора: рамка всё равно получает фото', async () => {
     const c = await connected();

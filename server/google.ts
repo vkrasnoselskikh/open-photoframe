@@ -21,11 +21,13 @@ export function createGoogle({ clientId, clientSecret, redirect, fetch }: { clie
     if (error === 'invalid_grant') throw new NeedsConsent(error);
     throw new Error(`Google не выдал ключ: ${r.status} ${error ?? ''}`);
   };
+  // Google объясняет словами, например, что Picker API не включён в проекте.
+  const why = async (r: Response) => `Google Фото ответило ${r.status}: ${(await r.text()).slice(0, 500)}`;
   const picker = async <T>(access: string, path: string, init: RequestInit = {}): Promise<T> => {
     const r = await fetch(PICKER + path, { ...init, headers: { authorization: `Bearer ${access}`, 'content-type': 'application/json' } });
     if (r.ok) return await r.json() as T;
-    if (r.status === 403 || r.status === 404) throw new PickGone(String(r.status));
-    throw new Error(`Google Фото ответило ${r.status} на ${path.split('?')[0]}`);
+    if (r.status === 403 || r.status === 404) throw new PickGone(await why(r));
+    throw new Error(await why(r));
   };
   return {
     consentUrl(state: string, challenge: string, photos: boolean) {

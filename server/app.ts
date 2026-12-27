@@ -185,7 +185,11 @@ export function createApp({ db, publicUrl, clientId, clientSecret, secretKey, fr
 
     // Кабинет
     ['GET', /^\/api\/me$/, r => { const u = person(r); return json({ name: u.name, photos: u.google !== null }); }],
-    ['GET', /^\/api\/frames$/, r => json({ frames: all<Frame>('SELECT * FROM frames WHERE user_id = ? ORDER BY name', person(r).id).map(f => ({ id: f.id, name: f.name, seenAt: new Date(f.seen).toISOString() })) })],
+    ['GET', /^\/api\/frames$/, r => json({ frames: all<Frame>('SELECT * FROM frames WHERE user_id = ? ORDER BY name', person(r).id).map(f => ({
+      id: f.id, name: f.name, seenAt: new Date(f.seen).toISOString(),
+      // Кабинет могли закрыть и открыть снова: показываем, чем кончился последний выбор.
+      pick: get("SELECT id, state, total, left FROM picks WHERE frame_id = ? AND state <> 'open' ORDER BY created DESC", f.id) ?? null,
+    })) })],
     ['POST', /^\/api\/frames$/, async r => {
       const user = person(r);
       const { code, name } = await r.json().catch(() => ({})) as { code?: unknown; name?: unknown };
@@ -221,7 +225,7 @@ export function createApp({ db, publicUrl, clientId, clientSecret, secretKey, fr
 
     // Рамка
     ['POST', /^\/api\/frame$/, () => {
-      run('DELETE FROM frames WHERE user_id IS NULL AND seen < ?', now() - 24 * 60 * MINUTE);
+      run('DELETE FROM frames WHERE user_id IS NULL AND seen < ?', now() - 60 * MINUTE);
       if (get<{ n: number }>('SELECT count(*) n FROM frames WHERE user_id IS NULL')!.n >= MAX_NEW_FRAMES) throw new Fail(429, 'frames');
       const token = secret();
       const { code, expires } = newCode();

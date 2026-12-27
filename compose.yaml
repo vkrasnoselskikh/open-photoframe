@@ -1,0 +1,21 @@
+services:
+  photoframe:
+    build: .
+    restart: unless-stopped
+    environment:
+      PUBLIC_URL: https://${DOMAIN:?укажите в .env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?укажите в .env}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?укажите в .env}
+      SECRET_KEY: ${SECRET_KEY:?укажите в .env}
+      FRAME_ORIGINS: ${FRAME_ORIGINS:-}
+    volumes: [data:/data]
+  # Сам получает и обновляет сертификат HTTPS.
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN} --to photoframe:8787
+    ports: ['80:80', '443:443']
+    volumes: [caddy:/data]
+volumes:
+  data:
+  caddy:

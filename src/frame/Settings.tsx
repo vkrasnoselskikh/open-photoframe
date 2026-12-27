@@ -2,28 +2,25 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { storage } from '../domain/selectors';
 import type { FrameSettings, Media } from '../domain/types';
 import { useInstall } from '../kiosk/install';
+import { useLink } from '../kiosk/link';
 import { MODELS } from '../services/model';
 import { keepForever, space } from '../store/blobs';
 import { useApp, useDispatch, useKiosk } from '../store/store';
 import { t } from '../text/ru';
+import type { Busy } from './AddPhotos';
 import { BindCode } from './BindCode';
+import { LinkSettings } from './Connect';
 import { Icon, type IconName } from './icons';
 import { Library } from './Library';
 import { PinPad } from './PinPad';
+import { Fact, Group } from './rows';
 
 const SPEEDS = [5, 10, 30, 60, 300];
 type Page = 'show' | 'night' | 'storage' | 'pin' | 'links';
-interface Props { onClose: () => void; onWatch: (title: string, media: Media[]) => void; onPlaying: (p: boolean) => void }
+interface Props { onClose: () => void; onWatch: (title: string, media: Media[]) => void; onPlaying: (p: boolean) => void; onBusy: (b: Busy) => void }
 
-/** Группа строк, как в настройках телефона: заголовок сверху, пояснение снизу. */
-function Group({ title, note, children }: { title?: string; note?: ReactNode; children: ReactNode }) {
-  return <div className="group">{title && <h2>{title}</h2>}<div className="rows">{children}</div>{note && <p className="quiet">{note}</p>}</div>;
-}
 function Row({ icon, label, value, warn, onClick }: { icon?: IconName; label: string; value?: string; warn?: boolean; onClick: () => void }) {
   return <button className="line" onClick={onClick}>{icon && <span className="line-icon"><Icon name={icon} /></span>}<span className="grow">{label}</span>{value && <span className={warn ? 'warn' : 'quiet'}>{value}</span>}<Icon name="next" /></button>;
-}
-function Fact({ label, value }: { label: string; value: string }) {
-  return <div className="line"><span className="grow">{label}</span><span className="quiet">{value}</span></div>;
 }
 function Switch({ label, on, onClick }: { label: string; on: boolean; onClick: () => void }) {
   return <button className="line" role="switch" aria-checked={on} onClick={onClick}><span className="grow">{label}</span><span className="switch" /></button>;
@@ -36,12 +33,13 @@ function Choice({ title, options }: { title: string; options: { id: string; labe
   );
 }
 
-export function Settings({ onClose, onWatch, onPlaying }: Props) {
+export function Settings({ onClose, onWatch, onPlaying, onBusy }: Props) {
   const frame = useApp(s => s.frame);
   const llm = useApp(s => s.world.llm);
   const dispatch = useDispatch();
   const kiosk = useKiosk();
   const install = useInstall();
+  const link = useLink();
   const { settings } = frame;
   const { night } = settings;
   const [unlocked, setUnlocked] = useState(settings.pin === null);
@@ -91,7 +89,7 @@ export function Settings({ onClose, onWatch, onPlaying }: Props) {
     pin: () => <Group note={t.settings.pinHint}>
       <Switch label={t.settings.pinSwitch} on={settings.pin !== null} onClick={() => (settings.pin === null ? setNewPin(true) : change({ pin: null }))} />
     </Group>,
-    links: () => <>
+    links: () => link ? <LinkSettings link={link} onBusy={onBusy} /> : <>
       <Group note={kiosk ? t.settings.soonHint : t.settings.modelHint}>
         <Fact label={t.settings.gphotos} value={kiosk ? t.common.soon : frame.google.connected ? t.settings.gphotosYes : t.settings.gphotosNo} />
         <Fact label={t.settings.model} value={kiosk ? t.common.soon : llm === 'none' ? t.settings.noModel : MODELS[llm].name} />
@@ -109,7 +107,7 @@ export function Settings({ onClose, onWatch, onPlaying }: Props) {
         {row('show', 'albums', `${whom}, ${t.settings.every(settings.secondsPerPhoto)}`)}
         {row('night', 'moon', night.on ? `${night.from} – ${night.to}` : t.settings.off)}
       </Group>
-      <Group>{row('links', 'cloud', kiosk ? t.common.soon : undefined)}</Group>
+      <Group>{row('links', 'cloud', kiosk && !link ? t.common.soon : undefined)}</Group>
       <Group>
         {row('storage', 'storage', low ? t.settings.lowShort : kiosk && !disk ? undefined : t.settings.usedShort(used), low)}
         {row('pin', 'lock', settings.pin === null ? t.settings.off : t.settings.on)}

@@ -18,7 +18,7 @@ it('экран не гаснет, запрет обновляется после
 });
 
 it('кнопка установки есть, только когда браузер её разрешил', () => {
-  renderApp(<Settings onClose={() => {}} onWatch={() => {}} onPlaying={() => {}} />, { kiosk: true });
+  renderApp(<Settings onClose={() => {}} onWatch={() => {}} onPlaying={() => {}} onBusy={() => {}} />, { kiosk: true });
   expect(screen.queryByRole('button', { name: /^Установить приложение/ })).toBeNull();
   const prompt = vi.fn(async () => {});
   act(() => { window.dispatchEvent(Object.assign(new Event('beforeinstallprompt'), { prompt })); });

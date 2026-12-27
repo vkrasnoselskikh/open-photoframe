@@ -89,7 +89,7 @@ export function FrameApp() {
         : <Slideshow key="fresh" title={whom} playlist={fresh} go={setScreen} gear={gear} />)}
       {screen === 'library' && <Library tab={tab} onTab={setTab} onAdd={() => setScreen('add')} onSearch={() => setScreen('ask')} onClose={home} onWatch={watch} onPlaying={setPlaying} />}
       {screen === 'ask' && <Ask onClose={() => setScreen('library')} onWatch={watch} onPlaying={setPlaying} />}
-      {screen === 'settings' && <Settings onClose={home} onWatch={watch} onPlaying={setPlaying} />}
+      {screen === 'settings' && <Settings onClose={home} onWatch={watch} onPlaying={setPlaying} onBusy={setBusy} />}
       {(screen === 'add' || (screen === 'show' && empty)) && <AddPhotos usb={usb} onUsb={setUsb} onBusy={setBusy} onOpen={() => setScreen('add')} onClose={empty ? null : home} onBack={empty ? null : () => { setUsb(null); setBusy(null); setScreen('library'); }} gear={gear} onVideos={empty && visibleVideos(frame, now).length ? () => { setUsb(null); setScreen('library'); } : undefined} />}
       {film && <VideoScreen media={film} onPlaying={setPlaying} onClose={() => { setVideo(null); setPlaying(false); }} />}
       {greeting && !film && busy === null && !playing && (

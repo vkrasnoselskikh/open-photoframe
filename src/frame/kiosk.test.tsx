@@ -65,7 +65,7 @@ it('в настройках подключения честно помечены
   const { useBucket } = await import('../store/blobs');
   useBucket('settings-test');
   try {
-    renderApp(<Settings onClose={nop} onWatch={nop} onPlaying={nop} />, kiosk);
+    renderApp(<Settings onClose={nop} onWatch={nop} onPlaying={nop} onBusy={() => {}} />, kiosk);
     expect(await screen.findByText('Мало места')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Подключения.*скоро/ }));
     expect(screen.getByText('Google Фото').parentElement).toHaveTextContent('скоро');

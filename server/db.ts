@@ -1,4 +1,4 @@
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
 
 export type Db = DatabaseSync;
 
@@ -13,6 +13,8 @@ CREATE INDEX IF NOT EXISTS picks_frame ON picks (frame_id);
 `;
 
 export function openDb(path: string): Db {
+  // Не import: сборщик тестов рамки не умеет подключать node:sqlite.
+  const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
   const db = new DatabaseSync(path);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA);
