@@ -7,7 +7,7 @@ import { useApp, useDispatch } from '../store/store';
 import { t } from '../text/ru';
 import { ConfirmDelete } from './ConfirmDelete';
 import { Icon } from './icons';
-import { useSwipe } from './useSwipe';
+import { useGestures } from './useGestures';
 import { VideoView } from './VideoView';
 
 interface Props { media: Media[]; startId: Id; onClose: () => void; onPlaying: (p: boolean) => void }
@@ -24,14 +24,14 @@ export function Viewer({ media: given, startId, onClose, onPlaying }: Props) {
   const index = Math.max(0, media.findIndex(m => m.id === id));
   const current = media[index];
   const step = (by: number) => { const next = media[index + by]; if (next && !tagging && !deleting) { setId(next.id); setPlaying(false); } };
-  const swipe = useSwipe(step);
+  const gestures = useGestures(current?.id ?? '', step, current?.kind === 'photo');
   useEffect(() => { onPlaying(playing); return () => onPlaying(false); }, [playing, onPlaying]);
   if (!current) return null;
   const leave = () => { const near = media[index + 1] ?? media[index - 1]; if (near) setId(near.id); else onClose(); };
 
   return (
-    <div className="viewer" data-testid="viewer" data-id={current.id} {...swipe.handlers}>
-      {current.kind === 'video' ? <VideoView key={current.id} media={current} playing={playing} onEnd={() => setPlaying(false)} /> : <MediaImage key={current.id} media={current} fit="contain" />}
+    <div className="viewer" data-testid="viewer" data-id={current.id} {...gestures.handlers}>
+      {current.kind === 'video' ? <VideoView key={current.id} media={current} playing={playing} onEnd={() => setPlaying(false)} /> : <div className="zoom" key={current.id} style={gestures.style}><MediaImage media={current} fit="contain" /></div>}
       <div className="viewer-bar top">
         <button onClick={onClose}><Icon name="close" />{t.viewer.close}</button>
         <span>{dateAndPlace(current, now)}</span>
