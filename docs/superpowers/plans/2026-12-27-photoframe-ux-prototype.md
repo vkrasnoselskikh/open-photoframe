@@ -4,7 +4,7 @@
 
 **Goal:** Браузерный прототип двух интерфейсов – фоторамки и кабинета – для отладки UX без сервера.
 
-**Architecture:** Одно состояние `AppState` из трёх частей: `frame` (всё, что хранит рамка), `portal` (аккаунт, привязки, ждущие изменения), `world` (имитируемая среда: сеть, время, железо, содержимое облака). Чистый редьюсер меняет его, store сохраняет в localStorage и рассылает вкладкам через BroadcastChannel; файлы лежат в IndexedDB. Внешнее спрятано за интерфейсами в `src/services`.
+**Architecture:** Одно состояние `AppState` из трёх частей: `frame` (всё, что хранит рамка), `portal` (аккаунт, привязки, ждущие изменения), `world` (имитируемая среда: сеть, время, LLM-сервис, содержимое облака). Чистый редьюсер меняет его, store сохраняет в localStorage и рассылает вкладкам через BroadcastChannel; файлы лежат в IndexedDB. Внешнее спрятано за интерфейсами в `src/services`.
 
 **Tech Stack:** Vite, React, TypeScript (strict), react-router-dom, idb, exifr, Vitest + Testing Library + fake-indexeddb, Playwright (уже установлен, свою версию не ставить).
 
@@ -54,7 +54,7 @@ e2e/          scenarios.spec.ts
 
 ```ts
 type Id = string;
-type Hardware = 'powerful' | 'weak' | 'none';
+type LlmService = 'ok' | 'slow' | 'down';
 interface Media { id: Id; kind: 'photo'|'video'; src: {type:'demo'; art: string}|{type:'blob'; key: string};
   takenAt: string|null; addedAt: string; place?: string; topics: string[]; personIds: Id[];
   source: Id; folder?: string; hash: string; bytes: number }
@@ -70,7 +70,7 @@ interface FrameState { onboarded: boolean; media: Media[]; people: Person[]; alb
 interface PendingChange { patch: Partial<FrameSettings>; at: string }
 interface PortalState { account: {id: Id; name: string; via: 'google'|'facebook'}|null;
   frameBound: boolean; pending: PendingChange[]; pendingGreetings: Greeting[] }
-interface World { now: string; online: boolean; hardware: Hardware; screen: 7|10|15; cloud: Media[] }
+interface World { now: string; online: boolean; llm: LlmService; screen: 7|10|15; cloud: Media[] }
 interface AppState { frame: FrameState; portal: PortalState; world: World }
 
 type Action =
@@ -214,7 +214,8 @@ Hash – SHA-256 содержимого. Дата: EXIF `DateTimeOriginal`, ин
 ```ts
 interface Speech { listen(): Promise<string> }         // демо: ждёт фразу из панели отладки
 interface Llm { toFilter(text: string, ctx: QueryContext, signal: AbortSignal): Promise<Filter|null> }
-demoLlm(hardware: Hardware): Llm|null                  // задержка: powerful 2000 мс, weak 15000 мс, none → null
+demoLlm(s: AppState): Llm|null   // null без сети, без привязки или при 'down'; задержка: ok 1500 мс, slow 6000 мс
+const LLM_TIMEOUT_MS = 8000
 ```
 Демо-модель понимает то, что не берёт простой поиск: «где мы купались» → море, «когда Миша был маленький» → первые два года его фото, «как мы гуляли на даче».
 
@@ -224,7 +225,9 @@ demoLlm(hardware: Hardware): Llm|null                  // задержка: powe
 // «собери нашу свадьбу»: результат сразу, пометка «уточняю…», после ответа модели список обновлён
 // открытое фото не закрывается, когда модель ответила
 // новая фраза отменяет прежний запрос: поздний ответ первого не меняет результат второго
-// hardware none: пометки «уточняю» нет
+// нет сети, нет привязки или сервис недоступен: пометки «уточняю» нет, простой результат остаётся
+// LLM не ответила за 8 с или ответила ошибкой: пометка исчезает, результат остаётся, ошибки нет
+// в запросе к LLM только фраза и названия, без фото и id файлов
 // ничего не нашлось: фраза об этом и ровно 3 подсказки; пока модель думает, «не нашлось» не показывать
 // «Сохранить как альбом» → альбом в Library, имя можно изменить
 ```
@@ -257,7 +260,7 @@ demoLlm(hardware: Hardware): Llm|null                  // задержка: powe
 // удержание 1900 мс не открывает, 2000 мс открывает; короткое касание показывает «Удерживайте 2 секунды»
 // с PIN: неверный не пускает, верный пускает; без PIN открывается сразу
 // всё без аккаунта: человек, скорость, ночь, имена людей
-// нейронка словами: «Подборки: полностью» / «медленнее» / «только простой поиск»
+// «Умные подборки: работают» / «нужен интернет» / «нужно привязать рамку» / «временно недоступны»
 // low → «Осталось мало места»; код привязки обновляется после 10 минут
 ```
 - [ ] **Step 2:** FAIL. **Step 3:** Реализовать. **Step 4:** PASS. **Step 5:** Commit `feat: frame settings`.
@@ -266,7 +269,7 @@ demoLlm(hardware: Hardware): Llm|null                  // задержка: powe
 
 **Files:** Create: `src/debug/DebugPanel.tsx`, `e2e/scenarios.spec.ts`, `README.md`, `LICENSE` (Apache-2.0). Modify: `src/debug/Workbench.tsx`.
 
-Панель: интернет, флешка своя/демо, сказать фразу, новые фото, поздравление (с датой), дата, железо, экран 7/10/15, сброс.
+Панель: интернет, флешка своя/демо, сказать фразу, новые фото, поздравление (с датой), дата, LLM-сервис, экран 7/10/15, сброс.
 
 - [ ] **Step 1:** Шесть e2e-тестов, по одному на каждый пункт «Как проверяем» спеки, шаги дословно оттуда; плюс тест «за весь сценарий 1 нет запросов к чужим хостам».
 - [ ] **Step 2:** `npx playwright test --trace off` → FAIL. **Step 3:** Реализовать панель. **Step 4:** → 7 passed.

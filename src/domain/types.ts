@@ -1,7 +1,7 @@
 export type Id = string;
 
-/** Насколько мощная рамка: от этого зависит, какая модель на ней работает. */
-export type Hardware = 'powerful' | 'weak' | 'none';
+/** LLM живёт в сервисе кабинета; здесь имитируется его состояние. */
+export type LlmService = 'ok' | 'slow' | 'down';
 
 export interface Media {
   id: Id;
@@ -66,7 +66,7 @@ export interface World {
   /** Сдвиг «сегодня» относительно настоящих часов, мс. */
   clockOffset: number;
   online: boolean;
-  hardware: Hardware;
+  llm: LlmService;
   screen: 7 | 10 | 15;
   cloud: Media[];
 }

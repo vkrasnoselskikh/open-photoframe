@@ -1,17 +1,17 @@
 import type { Action, Album, AppState, FrameSettings, FrameState, Media, PendingChange, PendingGreeting, Person } from './types';
 
 export const CODE_LIFETIME_MS = 10 * 60_000;
-const TERABYTE = 1e12;
+const CAPACITY = 128e9;
 
 export function initialState(now: string = new Date().toISOString()): AppState {
   return {
     frame: {
       onboarded: false, media: [], people: [], albums: [], greetings: [],
       settings: { name: 'Фоторамка', personId: null, folders: [], secondsPerPhoto: 10, night: { on: false, from: '23:00', to: '07:00' }, pin: null },
-      settingsChangedAt: {}, drive: { connected: false, lastSyncAt: null }, bindCode: null, boundTo: null, capacityBytes: TERABYTE,
+      settingsChangedAt: {}, drive: { connected: false, lastSyncAt: null }, bindCode: null, boundTo: null, capacityBytes: CAPACITY,
     },
     portal: { account: null, pending: [], pendingGreetings: [] },
-    world: { now, clockOffset: 0, online: true, hardware: 'powerful', screen: 10, cloud: [] },
+    world: { now, clockOffset: 0, online: true, llm: 'ok', screen: 10, cloud: [] },
   };
 }
 
