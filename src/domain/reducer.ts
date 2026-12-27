@@ -25,7 +25,17 @@ export function checkBindCode(s: AppState, code: string): 'ok' | 'wrong' | 'expi
 /** Рамка привязана именно к тому аккаунту, который сейчас открыт в кабинете. */
 export const isBound = (s: AppState) => s.portal.account !== null && s.frame.boundTo === s.portal.account.id;
 
-function addMedia(frame: FrameState, incoming: Media[]): FrameState {
+/** Записывает новый список альбомов: пустые исчезают, время правок и удалений запоминается для кабинета. */
+function withAlbums(frame: FrameState, albums: Album[], now: string): FrameState {
+  const before = new Map(frame.albums.map(a => [a.id, a]));
+  const kept = albums.filter(a => a.mediaIds.length > 0).map(a => (before.get(a.id) === a ? a : { ...a, changedAt: now }));
+  const left = new Set(kept.map(a => a.id));
+  const goneAlbums = Object.fromEntries(Object.entries(frame.goneAlbums ?? {}).filter(([id]) => !left.has(id)));
+  for (const id of before.keys()) if (!left.has(id)) goneAlbums[id] = now;
+  return { ...frame, albums: kept, goneAlbums };
+}
+
+function addMedia(frame: FrameState, incoming: Media[], now: string): FrameState {
   // То же фото принесли сами: выбор папок облака его больше не прячет.
   const brought = new Map(incoming.filter(m => m.source !== 'google').map(m => [m.hash, m.source]));
   if (frame.media.some(m => m.source === 'google' && brought.has(m.hash))) {
@@ -36,23 +46,23 @@ function addMedia(frame: FrameState, incoming: Media[]): FrameState {
   if (fresh.length === 0) return frame;
 
   const people: Person[] = [...frame.people];
-  const albums: Album[] = frame.albums.map(a => ({ ...a }));
+  const albums: Album[] = [...frame.albums];
   for (const m of fresh) {
     for (const id of m.personIds) if (!people.some(p => p.id === id)) people.push({ id, name: null });
     if (!m.folder) continue;
-    const album = albums.find(a => a.id === `folder:${m.folder}`);
-    if (album) album.mediaIds = [...album.mediaIds, m.id];
+    const at = albums.findIndex(a => a.id === `folder:${m.folder}`);
+    if (at >= 0) albums[at] = { ...albums[at], mediaIds: [...albums[at].mediaIds, m.id] };
     else albums.push({ id: `folder:${m.folder}`, name: m.folder, mediaIds: [m.id], origin: 'folder' });
   }
-  return { ...frame, onboarded: true, media: [...frame.media, ...fresh], people, albums };
+  return withAlbums({ ...frame, onboarded: true, media: [...frame.media, ...fresh], people }, albums, now);
 }
 
-function deleteMedia(frame: FrameState, ids: Set<string>): FrameState {
+function deleteMedia(frame: FrameState, ids: Set<string>, now: string): FrameState {
   const cloud = frame.media.filter(m => ids.has(m.id) && m.source === 'google').map(m => m.hash);
+  const albums = frame.albums.map(a => (a.mediaIds.some(id => ids.has(id)) ? { ...a, mediaIds: a.mediaIds.filter(id => !ids.has(id)) } : a));
   return {
-    ...frame,
+    ...withAlbums(frame, albums, now),
     media: frame.media.filter(m => !ids.has(m.id)),
-    albums: frame.albums.map(a => (a.mediaIds.some(id => ids.has(id)) ? { ...a, mediaIds: a.mediaIds.filter(id => !ids.has(id)) } : a)).filter(a => a.mediaIds.length > 0),
     greetings: frame.greetings.filter(g => !ids.has(g.mediaId)),
     ...(cloud.length > 0 && { removed: [...(frame.removed ?? []), ...cloud] }),
   };
@@ -69,8 +79,8 @@ function applySettings(frame: FrameState, { patch, at }: PendingChange): FrameSt
   };
 }
 
-function receiveGreeting(frame: FrameState, { greeting, media }: PendingGreeting): FrameState {
-  const next = addMedia(frame, [media]);
+function receiveGreeting(frame: FrameState, { greeting, media }: PendingGreeting, now: string): FrameState {
+  const next = addMedia(frame, [media], now);
   // То же видео могли прислать раньше: тогда поздравление ссылается на уже сохранённое.
   const stored = next.media.find(m => m.hash === media.hash)!;
   return { ...next, greetings: [...next.greetings, { ...greeting, mediaId: stored.id }] };
@@ -79,9 +89,9 @@ function receiveGreeting(frame: FrameState, { greeting, media }: PendingGreeting
 function sync(s: AppState): AppState {
   if (!s.world.online) return s;
   let frame = s.portal.pending.reduce(applySettings, s.frame);
-  frame = s.portal.pendingGreetings.reduce(receiveGreeting, frame);
+  frame = s.portal.pendingGreetings.reduce((f, g) => receiveGreeting(f, g, s.world.now), frame);
   if (frame.google.connected) {
-    frame = addMedia(frame, s.world.cloud.filter(m => inChosenFolders(frame, m) && !frame.removed?.includes(m.hash)));
+    frame = addMedia(frame, s.world.cloud.filter(m => inChosenFolders(frame, m) && !frame.removed?.includes(m.hash)), s.world.now);
     frame = { ...frame, google: { connected: true, lastSyncAt: s.world.now } };
   }
   return { ...s, frame, portal: { ...s.portal, pending: [], pendingGreetings: [] } };
@@ -95,8 +105,8 @@ export function reducer(s: AppState, a: Action): AppState {
     case 'setWorld': return sync({ ...s, world: { ...s.world, ...a.patch } });
     case 'setCapacity': return frame({ capacityBytes: a.bytes });
     case 'finishOnboarding': return frame({ onboarded: true });
-    case 'addMedia': return { ...s, frame: addMedia(s.frame, a.media) };
-    case 'deleteMedia': return { ...s, frame: deleteMedia(s.frame, new Set(a.ids)) };
+    case 'addMedia': return { ...s, frame: addMedia(s.frame, a.media, s.world.now) };
+    case 'deleteMedia': return { ...s, frame: deleteMedia(s.frame, new Set(a.ids), s.world.now) };
     case 'locate': return frame({ media: s.frame.media.map(m => (Object.hasOwn(a.found, m.id) ? { ...m, ...a.found[m.id] } : m)) });
     case 'addCloudMedia': return sync({ ...s, world: { ...s.world, cloud: [...s.world.cloud, ...a.media] } });
     case 'namePerson': {
@@ -111,7 +121,18 @@ export function reducer(s: AppState, a: Action): AppState {
     case 'saveAlbum': {
       const known = s.frame.albums.some(x => x.id === a.album.id);
       const albums = known ? s.frame.albums.map(x => (x.id === a.album.id ? a.album : x)) : [...s.frame.albums, a.album];
-      return frame({ albums: albums.filter(x => x.mediaIds.length > 0) });
+      return { ...s, frame: withAlbums(s.frame, albums, s.world.now) };
+    }
+    case 'mergeAlbums': {
+      const has = new Set(s.frame.media.map(m => m.id));
+      const came = new Map(a.albums.map(x => [x.id, { ...x, mediaIds: x.mediaIds.filter(id => has.has(id)) }]));
+      const known = new Set(s.frame.albums.map(x => x.id));
+      const albums = [...s.frame.albums.map(x => came.get(x.id) ?? x), ...[...came.values()].filter(x => !known.has(x.id))];
+      const settled = new Set([...a.gone, ...came.keys()]);
+      return frame({
+        albums: albums.filter(x => x.mediaIds.length > 0 && !a.gone.includes(x.id)),
+        goneAlbums: Object.fromEntries(Object.entries(s.frame.goneAlbums ?? {}).filter(([id]) => !settled.has(id))),
+      });
     }
     case 'changeSettings': {
       // Порядок правок – по настоящим часам: дату в панели отладки можно вернуть назад.

@@ -5,7 +5,7 @@ import { createStore, type Store } from './store';
 
 const SETTINGS = 'photoframe-settings';
 /** Всё, кроме фото и настроек, лежит одной записью: оно небольшое. */
-const REST = ['onboarded', 'people', 'albums', 'greetings'] as const;
+const REST = ['onboarded', 'people', 'albums', 'goneAlbums', 'greetings'] as const;
 type Saved = Pick<FrameState, 'settings' | 'settingsChangedAt'>;
 
 function loadSettings(base: Saved): Saved {

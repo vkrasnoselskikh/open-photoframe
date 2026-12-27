@@ -4,6 +4,7 @@ import { demoPhotos, demoVideo } from '../demo/photos';
 import type { Media } from '../domain/types';
 import { renderApp } from '../test/render';
 import { FrameApp } from './FrameApp';
+import { Library } from './Library';
 
 const NOW = '2026-12-27T12:00:00';
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
@@ -203,4 +204,14 @@ describe('поздравления', () => {
     expect(screen.queryByTestId('video')).toBeNull();
     vi.useRealTimers();
   });
+});
+
+it('альбом, собранный руками, показывает свою обложку и порядок', () => {
+  const app = renderApp(<Library tab="collections" onClose={() => {}} onWatch={() => {}} onPlaying={() => {}} />);
+  const [a, b, c] = demoPhotos('2026-05-10T12:00:00').slice(0, 3);
+  act(() => { app.dispatch({ type: 'reset' }); app.dispatch({ type: 'addMedia', media: [a, b, c].map(m => ({ ...m, folder: undefined })) }); });
+  act(() => { app.dispatch({ type: 'saveAlbum', album: { id: 'x', name: 'Мой', mediaIds: [c.id, a.id, b.id], origin: 'hand', ordered: true, cover: b.id } }); });
+  fireEvent.click(screen.getByRole('button', { name: /^Мой/ }));
+  const labels = () => screen.getAllByTestId('tile').map(x => x.getAttribute('data-id'));
+  expect(labels()).toEqual([c.id, a.id, b.id]);
 });

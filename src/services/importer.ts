@@ -19,7 +19,7 @@ export interface ImportOptions {
   save?: (media: Media[]) => Promise<number>;
   onProgress?: (done: number, total: number) => void;
 }
-export interface ImportResult { media: Media[]; skipped: number; duplicates: number; full: boolean }
+export interface ImportResult { media: Media[]; /** Хеши всех принятых файлов, и тех, что уже были. */ hashes: string[]; skipped: number; duplicates: number; full: boolean }
 
 /** Путь передаём отдельно: при пересылке между вкладками браузер теряет webkitRelativePath. */
 export interface Picked { file: File; path: string }
@@ -82,7 +82,7 @@ export async function importFiles(files: Picked[], o: ImportOptions): Promise<Im
   const queue = files.filter(p => !isHidden(p.file));
   const known = new Set(o.known);
   const locate = createLocator(o.gps, o.places);
-  const result: ImportResult = { media: [], skipped: 0, duplicates: 0, full: false };
+  const result: ImportResult = { media: [], hashes: [], skipped: 0, duplicates: 0, full: false };
 
   /** Размер самого маленького файла, которому не хватило места. */
   let tooBig = Infinity;
@@ -104,6 +104,7 @@ export async function importFiles(files: Picked[], o: ImportOptions): Promise<Im
     try {
       if (!looksLikeMedia(f) || !(await decode(f))) { result.skipped++; continue; }
       hash = await sha256(f);
+      result.hashes.push(hash);
       if (known.has(hash)) { result.duplicates++; continue; }
       await put(hash, f);
     } catch (e) {

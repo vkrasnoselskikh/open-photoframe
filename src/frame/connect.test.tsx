@@ -41,3 +41,13 @@ it('в настройках видно, чей кабинет, и можно о�
   fireEvent.click(button('Отвязать'));
   await waitFor(() => expect(screen.getByText('Не подключено')).toBeInTheDocument());
 });
+it('показ в кабинете виден до привязки и выключается в настройках', async () => {
+  fireEvent.click(button(/Из облака/));
+  expect(await screen.findByText(/маленькие копии/)).toBeInTheDocument();
+  fireEvent.click(button('Назад')); fireEvent.click(button('Настройки')); fireEvent.click(button(/Подключения/));
+  const toggle = screen.getByRole('switch', { name: 'Показывать фото в кабинете' });
+  expect(toggle).toBeChecked();
+  fireEvent.click(toggle);
+  expect(toggle).not.toBeChecked();
+  expect(link.get().share).toBe(false);
+});

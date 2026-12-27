@@ -142,7 +142,7 @@ function UsbCopy({ usb, onBusy, onBack, onDone, decode, put }: Pick<Props, 'deco
       }
       const fresh = all.filter(m => !known.has(m.hash));
       const fits = await saveMedia(store, fresh);
-      r = { media: fresh.slice(0, fits), skipped: 0, duplicates: all.length - fresh.length, full: fits < fresh.length };
+      r = { media: fresh.slice(0, fits), hashes: [], skipped: 0, duplicates: all.length - fresh.length, full: fits < fresh.length };
     } else {
       const files = only ? chosen(usb.files) : usb.files;
       setProgress([0, files.length]);

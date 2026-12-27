@@ -7,3 +7,6 @@ export function Group({ title, note, children }: { title?: string; note?: ReactN
 export function Fact({ label, value }: { label: string; value: string }) {
   return <div className="line"><span className="grow">{label}</span><span className="quiet">{value}</span></div>;
 }
+export function Switch({ label, on, onClick }: { label: string; on: boolean; onClick: () => void }) {
+  return <button className="line" role="switch" aria-checked={on} onClick={onClick}><span className="grow">{label}</span><span className="switch" /></button>;
+}

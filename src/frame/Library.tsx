@@ -17,7 +17,7 @@ const SECTIONS = ['albums', 'people', 'places'] as const;
 type Section = (typeof SECTIONS)[number];
 /** Что открыто внутри подборок: раздел целиком или одна подборка. */
 type Open = { kind: 'section'; id: Section } | { kind: 'album' | 'person' | 'place'; id: Id } | { kind: 'videos' | 'recent'; id: '' };
-interface Card { open: Open; name: string; media: Media[]; face?: ReactNode }
+interface Card { open: Open; name: string; media: Media[]; face?: ReactNode; cover?: Media; ordered?: boolean }
 
 const RECENT_DAYS = 30;
 
@@ -43,7 +43,12 @@ export function Library({ cleaning = false, tab: outerTab, onTab, onSearch, onAd
 
   const all = newestFirst(visibleMedia(frame, now));
   const greetingOf = (m: Media) => frame.greetings.find(g => g.mediaId === m.id);
-  const albumCard = (a: Album): Card => { const ids = new Set(a.mediaIds); return { open: { kind: 'album', id: a.id }, name: a.name, media: all.filter(m => ids.has(m.id)) }; };
+  const albumCard = (a: Album): Card => { 
+    const ids = new Set(a.mediaIds);
+    const media = all.filter(m => ids.has(m.id));
+    if (a.ordered) { const place = new Map(a.mediaIds.map((id, i) => [id, i])); media.sort((x, y) => place.get(x.id)! - place.get(y.id)!); }
+    return { open: { kind: 'album', id: a.id }, name: a.name, media, cover: media.find(m => m.id === a.cover), ordered: a.ordered };
+  };
   const cards: Record<Section, Card[]> = {
     albums: frame.albums.map(albumCard),
     people: frame.people.map(p => ({ open: { kind: 'person' as const, id: p.id }, name: p.name ?? t.common.whoIsIt, media: all.filter(m => m.personIds.includes(p.id)), face: <Face person={p} /> }))
@@ -80,7 +85,7 @@ export function Library({ cleaning = false, tab: outerTab, onTab, onSearch, onAd
   const tile = (m: Media) => {
     const greeting = greetingOf(m);
     return (
-      <button key={m.id} className="tile" data-testid="tile" aria-label={greeting ? t.library.from(greeting.from) : m.kind === 'video' ? t.library.video : dateAndPlace(m, now) || t.library.photo} aria-pressed={picked ? picked.has(m.id) : undefined}
+      <button key={m.id} className="tile" data-testid="tile" data-id={m.id} aria-label={greeting ? t.library.from(greeting.from) : m.kind === 'video' ? t.library.video : dateAndPlace(m, now) || t.library.photo} aria-pressed={picked ? picked.has(m.id) : undefined}
         onClick={() => (picked ? toggle(m.id) : setViewing(m.id))} onContextMenu={e => { e.preventDefault(); if (!picked) setPicked(new Set([m.id])); }}>
         {m.kind === 'video' && m.src.type === 'blob' ? <Icon name="play" /> : <Lazy><MediaImage media={m} /></Lazy>}
         {picked && <span className="pick">{picked.has(m.id) && <Icon name="check" />}</span>}
@@ -91,7 +96,7 @@ export function Library({ cleaning = false, tab: outerTab, onTab, onSearch, onAd
   };
   const card = (c: Card) => (
     <button key={`${c.open.kind}${c.open.id}`} className={c.face ? 'collection person' : 'collection'} onClick={() => enter(c.open)}>
-      {c.face ?? <span className="cover"><Lazy><MediaImage media={c.media.find(m => m.kind === 'photo') ?? c.media[0]} /></Lazy></span>}
+      {c.face ?? <span className="cover"><Lazy><MediaImage media={c.cover ?? c.media.find(m => m.kind === 'photo') ?? c.media[0]} /></Lazy></span>}
       <span className="name">{c.name}</span> <small className="quiet">{t.library.count(c.media.length)}</small>
     </button>
   );
@@ -112,7 +117,7 @@ export function Library({ cleaning = false, tab: outerTab, onTab, onSearch, onAd
       {person && !picked && <label className="name-line"><Face person={person} small /><input aria-label={t.settings.nameFor} placeholder={t.common.whoIsIt} value={person.name ?? ''} maxLength={40} onChange={e => dispatch({ type: 'namePerson', id: person.id, name: e.target.value })} /></label>}
 
       {flat && (list.length === 0 ? <div className="center"><p>{t.library.empty}</p></div>
-        : open?.kind === 'recent' ? <div className="grid small">{list.map(tile)}</div>
+        : open?.kind === 'recent' || inside?.ordered ? <div className="grid small">{list.map(tile)}</div>
         : <div className="days">{byDay(list, now).map(d => (
           <div className="day" key={d.id}>
             <div className="day-head">

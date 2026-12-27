@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomInt, scryptSync } from 'node:crypto';
 import type { Db } from './db.ts';
+import { Bad, createShelf } from './shelf.ts';
 import { createGoogle, NeedsConsent, PickGone } from './google.ts';
 
 export interface Config {
@@ -95,6 +96,10 @@ export function createApp({ db, publicUrl, clientId, clientSecret, secretKey, fr
     run('UPDATE frames SET seen = ? WHERE id = ?', now(), frame.id);
     return frame;
   };
+  const boundFrame = (r: Request) => { const f = frameOf(r); if (!f.user_id) throw new Fail(409, 'unbound'); return f.id; };
+  const ownFrame = (r: Request, id: string) => { if (!get('SELECT 1 FROM frames WHERE id = ? AND user_id = ?', id, person(r).id)) throw new Fail(404, 'frame'); return id; };
+  const shelf = createShelf(db, now);
+  const body = (r: Request): Promise<unknown> => r.json().catch(() => null);
   const tries = new Map<string, { n: number; until: number }>();
 
   // --- выбор в Google Фото
@@ -122,8 +127,13 @@ export function createApp({ db, publicUrl, clientId, clientSecret, secretKey, fr
       remember(pick, items);
     } catch (e) { if (e instanceof PickGone) expire(pick); else throw e; }
   };
-  const done = async (item: Item, pick: Pick) => {
-    together(() => { run('DELETE FROM items WHERE id = ?', item.id); run("UPDATE picks SET left = left - 1, state = CASE left WHEN 1 THEN 'done' ELSE state END WHERE id = ?", pick.id); });
+  /** media – каким снимком на рамке стал этот файл. */
+  const done = async (item: Item, pick: Pick, media: string | null = null) => {
+    together(() => {
+      const album = media && get<{ album_id: string }>('SELECT album_id FROM pick_albums WHERE pick_id = ?', pick.id)?.album_id;
+      if (album && shelf.has(pick.frame_id, album)) shelf.edit(pick.frame_id, album, { add: [media] });
+      run('DELETE FROM items WHERE id = ?', item.id); run("UPDATE picks SET left = left - 1, state = CASE left WHEN 1 THEN 'done' ELSE state END WHERE id = ?", pick.id);
+    });
     if (get('SELECT 1 FROM items WHERE pick_id = ?', pick.id)) return;
     links.delete(pick.id);
     // Уборка: если не получится, сеанс истечёт сам.
@@ -144,7 +154,7 @@ export function createApp({ db, publicUrl, clientId, clientSecret, secretKey, fr
     } catch (e) { if (e instanceof PickGone) { expire(pick); throw new Fail(410, 'expired'); } throw e; }
   };
 
-  type Handler = (r: Request, id: string, url: URL) => Promise<Response> | Response;
+  type Handler = (r: Request, id: string, url: URL, second: string) => Promise<Response> | Response;
   const routes: [string, RegExp, Handler][] = [
     ['GET', /^\/api\/health$/, () => json({ ok: true })],
 
@@ -205,16 +215,28 @@ export function createApp({ db, publicUrl, clientId, clientSecret, secretKey, fr
     ['DELETE', /^\/api\/frames\/([\w-]+)$/, (r, id) => { if (!run('DELETE FROM frames WHERE id = ? AND user_id = ?', id, person(r).id).changes) throw new Fail(404, 'frame'); return json({}); }],
     ['POST', /^\/api\/frames\/([\w-]+)\/pick$/, async (r, id) => {
       const user = person(r);
-      if (!get('SELECT 1 FROM frames WHERE id = ? AND user_id = ?', id, user.id)) throw new Fail(404, 'frame');
+      ownFrame(r, id);
+      const { album } = (await body(r) ?? {}) as { album?: unknown };
+      if (album !== undefined && !(typeof album === 'string' && shelf.has(id, album))) throw new Fail(404, 'album');
       const session = await google.startPick(await access(user.id));
       const pick = newId();
       together(() => {
         // Брошенные выборы: Google закроет их сеансы сам.
         run("DELETE FROM picks WHERE frame_id = ? AND state <> 'ready'", id);
         run("INSERT INTO picks (id, frame_id, session, state, created) VALUES (?, ?, ?, 'open', ?)", pick, id, session.id, now());
+        if (typeof album === 'string') run('INSERT INTO pick_albums VALUES (?, ?)', pick, album);
       });
       return json({ id: pick, pickerUri: session.pickerUri });
     }],
+    ['GET', /^\/api\/frames\/([\w-]+)\/library$/, (r, id, url) => json(shelf.look(ownFrame(r, id), Number(url.searchParams.get('rev') ?? -1)))],
+    ['GET', /^\/api\/frames\/([\w-]+)\/media\/([^/]+)$/, (r, id, _, media) => {
+      const preview = shelf.preview(ownFrame(r, id), media);
+      if (!preview) throw new Fail(404, 'preview');
+      return new Response(preview as BodyInit, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=86400' } });
+    }],
+    ['POST', /^\/api\/frames\/([\w-]+)\/albums\/([^/]+)$/, async (r, id, _, album) => { const op = await body(r); together(() => shelf.edit(ownFrame(r, id), album, op)); return json({}); }],
+    ['DELETE', /^\/api\/frames\/([\w-]+)\/albums\/([^/]+)$/, (r, id, _, album) => { shelf.remove(ownFrame(r, id), album); return json({}); }],
+    ['POST', /^\/api\/frames\/([\w-]+)\/board$/, async (r, id) => { const place = await body(r); shelf.move(ownFrame(r, id), place); return json({}); }],
     ['GET', /^\/api\/picks\/([\w-]+)$/, async (r, id) => {
       const pick = get<Pick>(`${PICK} WHERE p.id = ? AND f.user_id = ?`, id, person(r).id);
       if (!pick) throw new Fail(404, 'pick');
@@ -254,7 +276,12 @@ export function createApp({ db, publicUrl, clientId, clientSecret, secretKey, fr
       return json({ items: items.map(i => ({ id: i.id, kind: i.kind, name: i.name, takenAt: i.taken })) });
     }],
     ['GET', /^\/api\/frame\/items\/([\w-]+)\/file$/, (r, id) => file(...itemOf(r, id))],
-    ['DELETE', /^\/api\/frame\/items\/([\w-]+)$/, async (r, id) => { await done(...itemOf(r, id)); return json({}); }],
+    ['DELETE', /^\/api\/frame\/items\/([\w-]+)$/, async (r, id, url) => { await done(...itemOf(r, id), url.searchParams.get('media')); return json({}); }],
+    ['GET', /^\/api\/frame\/library$/, r => json({ items: shelf.versions(boundFrame(r)) })],
+    ['DELETE', /^\/api\/frame\/library$/, r => { const f = boundFrame(r); together(() => shelf.hide(f)); return json({}); }],
+    ['POST', /^\/api\/frame\/library\/gone$/, async r => { const list = await body(r); together(() => shelf.drop(boundFrame(r), list)); return json({}); }],
+    ['PUT', /^\/api\/frame\/library\/([^/]+)$/, async (r, id) => { const photo = await body(r); together(() => shelf.put(boundFrame(r), id, photo)); return json({}); }],
+    ['POST', /^\/api\/frame\/albums$/, async r => { const news = await body(r); const f = boundFrame(r); let out = {}; together(() => { out = shelf.exchange(f, news); }); return json(out); }],
   ];
   const itemOf = (r: Request, id: string): [Item, Pick] => {
     const frame = frameOf(r);
@@ -268,7 +295,8 @@ export function createApp({ db, publicUrl, clientId, clientSecret, secretKey, fr
     for (const [method, path, handler] of routes) {
       const m = method === r.method && path.exec(url.pathname);
       if (!m) continue;
-      try { return await handler(r, m[1], url); } catch (e) {
+      try { return await handler(r, m[1] && decodeURIComponent(m[1]), url, m[2] && decodeURIComponent(m[2])); } catch (e) {
+        if (e instanceof Bad || e instanceof URIError) return json({ problem: e.message }, 400);
         if (e instanceof Fail) return json({ problem: e.message }, e.status);
         if (e instanceof NeedsConsent) return json({ problem: 'consent' }, 409);
         console.error(e);
@@ -286,7 +314,7 @@ export function createApp({ db, publicUrl, clientId, clientSecret, secretKey, fr
     const out = r.method === 'OPTIONS' ? new Response(null, { status: 204 }) : await answer(r, url);
     if (guest) {
       out.headers.set('access-control-allow-origin', origin);
-      out.headers.set('access-control-allow-methods', 'GET, POST, DELETE');
+      out.headers.set('access-control-allow-methods', 'GET, POST, PUT, DELETE');
       out.headers.set('access-control-allow-headers', 'authorization');
       out.headers.set('vary', 'origin');
     }

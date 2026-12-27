@@ -13,7 +13,7 @@ import { LinkSettings } from './Connect';
 import { Icon, type IconName } from './icons';
 import { Library } from './Library';
 import { PinPad } from './PinPad';
-import { Fact, Group } from './rows';
+import { Fact, Group, Switch } from './rows';
 
 const SPEEDS = [5, 10, 30, 60, 300];
 type Page = 'show' | 'night' | 'storage' | 'pin' | 'links';
@@ -21,9 +21,6 @@ interface Props { onClose: () => void; onWatch: (title: string, media: Media[]) 
 
 function Row({ icon, label, value, warn, onClick }: { icon?: IconName; label: string; value?: string; warn?: boolean; onClick: () => void }) {
   return <button className="line" onClick={onClick}>{icon && <span className="line-icon"><Icon name={icon} /></span>}<span className="grow">{label}</span>{value && <span className={warn ? 'warn' : 'quiet'}>{value}</span>}<Icon name="next" /></button>;
-}
-function Switch({ label, on, onClick }: { label: string; on: boolean; onClick: () => void }) {
-  return <button className="line" role="switch" aria-checked={on} onClick={onClick}><span className="grow">{label}</span><span className="switch" /></button>;
 }
 function Choice({ title, options }: { title: string; options: { id: string; label: string; on: boolean; pick: () => void }[] }) {
   return (

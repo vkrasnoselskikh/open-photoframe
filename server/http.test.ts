@@ -33,5 +33,5 @@ it('передаёт запрос и обе куки, слишком больш�
   const r = await fetch(`${url}/api/x`, { method: 'POST', body: 'привет' });
   expect(await r.text()).toBe('POST /api/x привет');
   expect(r.headers.getSetCookie()).toEqual(['a=1', 'b=2']);
-  expect((await fetch(`${url}/api/x`, { method: 'POST', body: 'x'.repeat(100_000) })).status).toBe(413);
+  expect((await fetch(`${url}/api/x`, { method: 'POST', body: 'x'.repeat(2_100_000) })).status).toBe(413);
 });

@@ -7,7 +7,7 @@ import { createLink, type Link } from './link';
 let server: ReturnType<typeof testServer>, store: Store, link: Link, n = 0;
 const files = new Map<string, Blob>();
 let room = Infinity;
-const make = () => createLink({ server: location.origin, store, fetch: server.frame, decode: async () => true,
+const make = () => createLink({ server: location.origin, store, fetch: server.frame, decode: async () => true, preview: async () => new Blob(['превью'], { type: 'image/jpeg' }),
   put: async (key, blob) => { if (files.size >= room) throw new DOMException('', 'QuotaExceededError'); files.set(key, blob); } });
 
 beforeEach(() => {
@@ -116,5 +116,82 @@ describe('связь рамки с сервером', () => {
     server.setOnline(true);
     expect(await link.unbind()).toBe(true);
     expect(link.get().bound).toBeNull();
+  });
+});
+
+describe('альбомы и превью', () => {
+  const shelf = async (id: string) => await (await server.cabinet(`/api/frames/${id}/library`)).json() as { shared: boolean; media: { id: string; place: string | null; preview: boolean }[]; albums: { id: string; name: string; mediaIds: string[] }[] };
+  const save = (name: string, mediaIds: string[], id = 'hand-1') => store.dispatch({ type: 'saveAlbum', album: { id, name, mediaIds, origin: 'hand' } });
+  const album = () => store.get().frame.albums.find(a => a.id === 'hand-1');
+  const ready = async () => { const id = await bind(); await choose(id); await link.sync(); return id; };
+  const later = () => { const at = Date.now() + 5_000; vi.spyOn(Date, 'now').mockReturnValue(at); };
+
+  it('кабинет видит фото и альбомы рамки, дополненные данные досылаются', async () => {
+    const id = await ready();
+    save('Дача', media().slice(0, 2).map(m => m.id));
+    await link.sync();
+    expect(await shelf(id)).toMatchObject({ shared: true, albums: [{ name: 'Дача', mediaIds: media().slice(0, 2).map(m => m.id) }] });
+    expect((await shelf(id)).media.map(m => m.preview)).toEqual([true, true, true]);
+    store.dispatch({ type: 'locate', found: { [media()[0].id]: { place: 'Кемер', country: 'Турция', located: true } } });
+    store.dispatch({ type: 'deleteMedia', ids: [media()[2].id] });
+    await link.sync();
+    expect((await shelf(id)).media.map(m => m.place).sort()).toEqual([null, 'Кемер']);
+  });
+  it('без изменений лишнего не шлёт, даже после перезапуска', async () => {
+    await ready(); save('Дача', [media()[0].id]); await link.sync();
+    const spy = vi.spyOn(server, 'frame');
+    link.close(); link = make(); await link.sync();
+    const sent = () => spy.mock.calls.filter(([url, init]) => /library\/m-/.test(String(url)) || (/albums/.test(String(url)) && (JSON.parse(init!.body as string) as { albums: unknown[] }).albums.length));
+    expect(sent()).toEqual([]);
+  });
+  it('правки из кабинета приходят на рамку и не отсылаются обратно', async () => {
+    const id = await ready();
+    const [a, b, c] = media().map(m => m.id);
+    save('Дача', [a, b]); await link.sync(); later();
+    await server.post(`/api/frames/${id}/albums/hand-1`, { name: 'Лето', add: [c], cover: c, order: [c, a, b] });
+    await link.sync();
+    expect(album()).toMatchObject({ name: 'Лето', mediaIds: [c, a, b], cover: c, ordered: true });
+    await server.remove(`/api/frames/${id}/albums/hand-1`);
+    await link.sync();
+    expect(album()).toBeUndefined();
+    await link.sync();
+    expect((await shelf(id)).albums).toEqual([]);
+  });
+  it('альбом, удалённый на рамке, исчезает из кабинета', async () => {
+    const id = await ready();
+    save('Дача', [media()[0].id]); await link.sync(); later();
+    save('Дача', []);
+    await link.sync();
+    expect((await shelf(id)).albums).toEqual([]);
+  });
+  it('пустой альбом из кабинета рамке не показывается и не пропадает; снимки из Google попадают в него', async () => {
+    const id = await bind(); await link.sync();
+    await server.post(`/api/frames/${id}/albums/hand-1`, { name: 'Кемер' });
+    await link.sync(); await link.sync();
+    expect(album()).toBeUndefined();
+    expect((await shelf(id)).albums).toHaveLength(1);
+    await server.post(`/api/frames/${id}/pick`, { album: 'hand-1' }); server.google.finish();
+    await link.sync();
+    expect(album()).toMatchObject({ name: 'Кемер', mediaIds: media().map(m => m.id) });
+  });
+  it('показ в кабинете выключается: сервер стирает превью, на рамке всё остаётся', async () => {
+    const id = await ready();
+    save('Дача', [media()[0].id]); await link.sync();
+    server.setOnline(false);
+    link.setShare(false); await link.sync();
+    link.close(); link = make();
+    expect(link.get().share).toBe(false);
+    server.setOnline(true); await link.sync();
+    expect(await shelf(id)).toMatchObject({ shared: false, media: [], albums: [] });
+    expect(album()).toBeDefined();
+    link.setShare(true); await link.sync(); await link.sync();
+    expect(await shelf(id)).toMatchObject({ shared: true, albums: [{ name: 'Дача' }] });
+    expect((await shelf(id)).media).toHaveLength(3);
+  });
+  it('превью не получилось: снимок всё равно виден в кабинете', async () => {
+    link.close();
+    link = createLink({ server: location.origin, store, fetch: server.frame, decode: async () => true, put: async () => {}, preview: async () => { throw new Error('не открылось'); } });
+    const id = await ready();
+    expect((await shelf(id)).media.map(m => m.preview)).toEqual([false, false, false]);
   });
 });

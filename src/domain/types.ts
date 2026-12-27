@@ -25,7 +25,11 @@ export interface Media {
 export interface Person { id: Id; name: string | null }
 export interface Album { id: Id; name: string; mediaIds: Id[]; origin: 'folder' | 'ask' | 'hand';
   /** Фраза, из которой собран альбом. */
-  asked?: string }
+  asked?: string;
+  cover?: Id;
+  /** Порядок снимков меняли руками. */
+  ordered?: true;
+  changedAt?: string }
 /** showOn – день (YYYY-MM-DD), раньше которого поздравление скрыто. */
 export interface Greeting { id: Id; mediaId: Id; from: string; showOn: string | null; status: 'new' | 'later' | 'seen' }
 
@@ -50,6 +54,8 @@ export interface FrameState {
   albums: Album[];
   /** Хеши удалённых облачных фото: синхронизация их не возвращает. */
   removed?: string[];
+  /** Удалённые альбомы и когда: чтобы они исчезли и в кабинете. */
+  goneAlbums?: Record<Id, string>;
   greetings: Greeting[];
   settings: FrameSettings;
   settingsChangedAt: Partial<Record<keyof FrameSettings, string>>;
@@ -97,6 +103,8 @@ export type Action =
   | { type: 'namePerson'; id: Id; name: string }
   | { type: 'tagPerson'; mediaId: Id; personId: Id }
   | { type: 'saveAlbum'; album: Album }
+  /** Альбомы, пришедшие с сервера. */
+  | { type: 'mergeAlbums'; albums: Album[]; gone: Id[] }
   | { type: 'changeSettings'; from: 'frame' | 'portal'; patch: Partial<FrameSettings> }
   | { type: 'newBindCode'; code: string }
   | { type: 'bind'; code: string }

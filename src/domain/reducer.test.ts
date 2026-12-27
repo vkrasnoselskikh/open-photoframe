@@ -170,3 +170,23 @@ it('переименованный альбом папки пополняетс�
   s = reducer(s, { type: 'addMedia', media: [photo('b', { folder: 'DCIM' })] });
   expect(s.frame.albums.map(a => [a.name, a.mediaIds])).toEqual([['Лето', ['a', 'b']]]);
 });
+
+describe('правки альбомов', () => {
+  const NOW = '2026-05-10T12:00:00.000Z';
+  const media = ['a', 'b'].map(id => ({ id, kind: 'photo' as const, src: { type: 'blob' as const, key: id }, takenAt: NOW, addedAt: NOW, topics: [], personIds: [], source: 'usb', hash: id, bytes: 1 }));
+  const album = { id: 'x', name: 'Дача', mediaIds: ['a', 'b'], origin: 'hand' as const };
+  const start = () => reducer(reducer(initialState(NOW), { type: 'addMedia', media }), { type: 'saveAlbum', album });
+  it('помнит, когда альбом меняли и удалили', () => {
+    expect(start().frame.albums[0].changedAt).toBe(NOW);
+    expect(reducer(start(), { type: 'saveAlbum', album: { ...album, mediaIds: [] } }).frame.goneAlbums).toEqual({ x: NOW });
+    const less = reducer({ ...start(), world: { ...start().world, now: '2026-05-11T12:00:00.000Z' } }, { type: 'deleteMedia', ids: ['a'] });
+    expect(less.frame.albums[0]).toMatchObject({ mediaIds: ['b'], changedAt: '2026-05-11T12:00:00.000Z' });
+    expect(reducer(less, { type: 'deleteMedia', ids: ['b'] }).frame.goneAlbums).toHaveProperty('x');
+    expect(reducer(reducer(start(), { type: 'saveAlbum', album: { ...album, mediaIds: [] } }), { type: 'saveAlbum', album }).frame.goneAlbums).toEqual({});
+  });
+  it('пришедшее с сервера не считает своей правкой и не показывает пустое', () => {
+    const s = reducer(start(), { type: 'mergeAlbums', gone: ['x'], albums: [{ ...album, id: 'y', mediaIds: ['b', 'нет'], changedAt: '2020-01-01T00:00:00.000Z' }, { ...album, id: 'z', mediaIds: ['нет'] }] });
+    expect(s.frame.albums).toEqual([{ ...album, id: 'y', mediaIds: ['b'], changedAt: '2020-01-01T00:00:00.000Z' }]);
+    expect(s.frame.goneAlbums ?? {}).toEqual({});
+  });
+});
