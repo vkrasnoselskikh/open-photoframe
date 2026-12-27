@@ -31,29 +31,37 @@ export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Med
     setCurrentId(playlist[fresh ? 0 : (index + by + playlist.length) % playlist.length].id);
   };
 
+  const advance = useRef(step);
+  advance.current = step;
+  // Таймер зависит только от кадра: перерисовки из-за часов или новых фото его не сбрасывают.
   useEffect(() => {
     if (paused) return;
-    const timer = setTimeout(() => step(1), seconds * 1000);
-    return () => clearTimeout(timer);
-  });
+    const timer = setInterval(() => advance.current(1), seconds * 1000);
+    return () => clearInterval(timer);
+  }, [current.id, paused, seconds]);
   useIdle(HIDE_CONTROLS_MS, controls, () => setControls(false));
   const swipe = useSwipe(step);
+
+  const caption = (
+    <div className="caption">
+      {title && <span className="caption-title">{title}</span>}
+      <span>{[current.takenAt && relativeDay(current.takenAt, now), current.place].filter(Boolean).join(' · ')}</span>
+    </div>
+  );
 
   return (
     <div className="show" data-testid="show" onClick={() => { if (!swipe.moved()) setControls(c => !c); }} {...swipe.handlers}>
       <div className="photo" key={current.id} data-testid="photo" data-id={current.id}>
         <MediaImage media={current} fit="contain" onError={() => step(1)} />
       </div>
-      <div className="caption">
-        {title && <span className="caption-title">{title}</span>}
-        <span>{[current.takenAt && relativeDay(current.takenAt, now), current.place].filter(Boolean).join(' · ')}</span>
-      </div>
+      {!controls && caption}
       {controls && (
         <div className="controls" onClick={e => e.stopPropagation()}>
           <div className="controls-top">
             {drive.lastSyncAt && <span className="quiet">{t.show.updated(relativeDay(drive.lastSyncAt, now))}</span>}
             {gear}
           </div>
+          {caption}
           <div className="controls-bottom">
             <button className="round" aria-label={t.show.prev} onClick={() => step(-1)}><Icon name="back" /></button>
             <button className="round" aria-label={paused ? t.show.play : t.show.pause} onClick={() => setPaused(p => !p)}><Icon name={paused ? 'play' : 'pause'} /></button>

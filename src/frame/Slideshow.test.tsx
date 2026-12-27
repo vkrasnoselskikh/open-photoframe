@@ -25,6 +25,18 @@ describe('показ', () => {
     wait(11);
     expect(shown()).not.toBe(first);
   });
+  it('обновление часов не сбрасывает таймер показа', () => {
+    withPhotos();
+    const first = shown();
+    for (let i = 0; i < 11; i++) wait(1);
+    expect(shown()).not.toBe(first);
+  });
+  it('подписывает, кого показывает', () => {
+    const app = withPhotos();
+    act(() => app.dispatch({ type: 'namePerson', id: 'misha', name: 'Миша' }));
+    act(() => app.dispatch({ type: 'changeSettings', from: 'frame', patch: { personId: 'misha' } }));
+    expect(screen.getByText('Миша')).toBeInTheDocument();
+  });
   it('касание открывает кнопки, пауза останавливает', () => {
     withPhotos();
     expect(screen.queryByRole('button', { name: 'Пауза' })).toBeNull();

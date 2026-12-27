@@ -1,3 +1,4 @@
+import { demoPhotos } from '../demo/photos';
 import type { Action, Album, AppState, FrameSettings, FrameState, Media, PendingChange, PendingGreeting, Person } from './types';
 
 export const CODE_LIFETIME_MS = 10 * 60_000;
@@ -11,7 +12,7 @@ export function initialState(now: string = new Date().toISOString()): AppState {
       settingsChangedAt: {}, drive: { connected: false, lastSyncAt: null }, bindCode: null, boundTo: null, capacityBytes: CAPACITY,
     },
     portal: { account: null, pending: [], pendingGreetings: [] },
-    world: { now, clockOffset: 0, online: true, llm: 'fast', screen: 11, portrait: false, cloud: [] },
+    world: { now, clockOffset: 0, online: true, llm: 'fast', screen: 11, portrait: false, cloud: demoPhotos(now) },
   };
 }
 

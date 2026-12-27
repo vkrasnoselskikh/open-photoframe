@@ -44,6 +44,8 @@ export function FrameApp() {
   }
   const fresh = showPlaylist(frame);
   const empty = fresh.length === 0;
+  const { personId } = frame.settings;
+  const whom = fresh[0]?.personIds.includes(personId ?? '') ? frame.people.find(p => p.id === personId)?.name ?? undefined : undefined;
   const chosen = album ? album.ids.flatMap(id => frame.media.find(m => m.id === id) ?? []) : [];
   const watch = (title: string, media: Media[]) => { setAlbum({ title, ids: media.map(m => m.id) }); setScreen('show'); };
   const film = frame.media.find(m => m.id === video);
@@ -52,7 +54,7 @@ export function FrameApp() {
     <main className="frame">
       {screen === 'show' && !empty && (chosen.length
         ? <Slideshow key={album!.title} title={album!.title} playlist={chosen} go={setScreen} gear={gear} onLoop={() => setAlbum(null)} />
-        : <Slideshow key="fresh" playlist={fresh} go={setScreen} gear={gear} />)}
+        : <Slideshow key="fresh" title={whom} playlist={fresh} go={setScreen} gear={gear} />)}
       {screen === 'library' && <Library onClose={home} onWatch={watch} onPlaying={setPlaying} />}
       {screen === 'ask' && <Ask onClose={home} onWatch={watch} onPlaying={setPlaying} />}
       {screen === 'settings' && <Settings onClose={home} />}
