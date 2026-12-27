@@ -1,0 +1,47 @@
+.portal { min-height: 100%; background: #eef2ee; color: var(--ink); font-size: 17px; line-height: 1.5; }
+.portal .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 20px; background: var(--ink); color: var(--paper); }
+.portal .content, .portal.narrow { max-width: 640px; margin: 0 auto; padding: 20px 16px 48px; }
+.portal.narrow { display: flex; flex-direction: column; gap: 16px; min-height: 100%; max-width: 480px; }
+.portal h1 { font-size: clamp(26px, 7vw, 34px); line-height: 1.15; letter-spacing: -0.01em; text-wrap: balance; }
+.portal h2 { font-size: 20px; line-height: 1.25; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.stack.tight { gap: 8px; }
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.demo-note { font-size: 14px; background: #fbe7bd; border-radius: 10px; padding: 8px 12px; margin-bottom: 20px; }
+.muted { color: #52685f; }
+.panel { background: #fff; border-radius: 18px; padding: 20px; }
+.portal button, .portal .button { min-height: 48px; border: 1.5px solid #b9c6bd; background: #fff; border-radius: 12px; padding: 10px 18px; font-weight: 600; }
+.portal .button { display: flex; justify-content: center; align-items: center; cursor: pointer; }
+.portal .button:focus-within { outline: 3px solid var(--teal); outline-offset: 3px; }
+.portal .primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+.portal button:disabled { opacity: 0.55; }
+.portal .link { background: none; border: 0; color: inherit; font-weight: 500; text-decoration: underline; padding: 0 4px; min-height: 44px; }
+.portal input:not([type='checkbox'], [type='radio']), .portal select { min-height: 48px; border: 1.5px solid #8fa197; border-radius: 12px; padding: 8px 14px; background: #fff; max-width: 100%; }
+.portal input[type='checkbox'], .portal input[type='radio'] { width: 22px; height: 22px; accent-color: var(--teal); flex: none; }
+.portal :focus-visible { outline-color: var(--teal); }
+.portal .hidden-input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; padding: 0; }
+.code-input { font-size: 34px; font-weight: 700; letter-spacing: 0.1em; text-align: center; font-variant-numeric: tabular-nums; width: 100%; }
+.field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+.field select { font-weight: 400; }
+.check, .chips label { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.portal fieldset { border: 0; padding: 0; margin: 0; }
+.portal legend { font-weight: 600; padding: 0; }
+.source { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 56px; padding: 10px 18px; border: 1.5px solid #b9c6bd; border-radius: 12px; text-align: left; }
+.ok { color: #1f6b4a; font-weight: 600; }
+.problem { color: #a8321a; font-weight: 600; }
+.waits { color: #7d5300; font-size: 15px; }
+.status::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #a8321a; margin-right: 8px; }
+.status.on::before { background: #2f9e6b; }
+.faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 16px; }
+.name-field { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.name-field input { width: 100%; text-align: center; }
+.portal .face { position: relative; width: 92px; height: 92px; border-radius: 50%; overflow: hidden; display: block; flex: none; }
+.portal .face.small { width: 44px; height: 44px; }
+.portal .initial { position: absolute; inset: 0; display: grid; place-items: center; background: var(--teal); color: #fff; font-weight: 700; font-size: 28px; }
+.plain { list-style: none; margin: 0; padding: 0; }
+.backdrop { position: fixed; inset: 0; background: rgb(15 24 22 / 0.6); display: grid; place-items: center; padding: 16px; z-index: 5; }
+.dialog { background: #fff; border-radius: 20px; padding: 24px; max-width: 440px; width: 100%; }
+.bar { height: 10px; border-radius: 5px; background: #cfdad2; overflow: hidden; }
+.bar > div { height: 100%; background: var(--teal); animation: fill 2.5s linear both; }
+@keyframes fill { from { width: 0; } to { width: 100%; } }
