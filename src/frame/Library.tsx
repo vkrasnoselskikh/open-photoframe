@@ -113,15 +113,15 @@ export function Library({ cleaning = false, tab: outerTab, onTab, onSearch, onAd
 
       {flat && (list.length === 0 ? <div className="center"><p>{t.library.empty}</p></div>
         : open?.kind === 'recent' ? <div className="grid small">{list.map(tile)}</div>
-        : byDay(list, now).map(d => (
+        : <div className="days">{byDay(list, now).map(d => (
           <div className="day" key={d.id}>
             <div className="day-head">
               {picked && <button className="pick" aria-label={t.library.pickDay(d.date)} aria-pressed={d.items.every(m => picked.has(m.id))} onClick={() => toggleDay(d.items)}>{d.items.every(m => picked.has(m.id)) && <Icon name="check" />}</button>}
-              <h2>{[d.date, d.places].filter(Boolean).join(' · ')}</h2>
+              <h2>{d.date}{d.places && <small className="quiet">{d.places}</small>}</h2>
             </div>
-            <div className="grid small">{d.items.map(tile)}</div>
+            <div className="day-tiles">{d.items.map(tile)}</div>
           </div>
-        )))}
+        ))}</div>)}
 
       {section && <div className={section === 'people' ? 'people' : 'collections'}>{cards[section].map(card)}</div>}
 
