@@ -7,7 +7,7 @@ import { t } from '../text/ru';
 import { ConfirmDelete } from './ConfirmDelete';
 import { Icon } from './icons';
 import { useIdle } from './useIdle';
-import { useSwipe } from './useSwipe';
+import { useGestures } from './useGestures';
 
 export type Screen = 'show' | 'library' | 'ask' | 'add' | 'settings';
 const HIDE_CONTROLS_MS = 15_000;
@@ -36,18 +36,20 @@ export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Med
     setCurrentId(playlist[fresh ? 0 : (index + by + playlist.length) % playlist.length].id);
   };
 
+  const gestures = useGestures(current.id, step);
+  const still = paused || deleting !== null || gestures.zoomed;
   const advance = useRef(step);
   advance.current = step;
   // Таймер зависит только от кадра: перерисовки из-за часов или новых фото его не сбрасывают.
   useEffect(() => {
-    if (paused || deleting) return;
+    if (still) return;
     const timer = setInterval(() => advance.current(1), seconds * 1000);
     return () => clearInterval(timer);
-  }, [current.id, paused, deleting, seconds]);
+  }, [current.id, still, seconds]);
   useIdle(HIDE_CONTROLS_MS, controls, () => setControls(false));
   useIdle(PAUSE_MS, paused, () => setPaused(false));
+  useIdle(PAUSE_MS, gestures.zoomed, gestures.reset);
   useIdle(PAUSE_MS, deleting !== null, () => setDeleting(null));
-  const swipe = useSwipe(step);
 
   const leave = () => {
     const rest = playlist.filter(m => m.id !== current.id);
@@ -66,9 +68,9 @@ export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Med
   );
 
   return (<>
-    <div className="show" data-testid="show" onClick={() => { if (!swipe.moved()) setControls(c => !c); }} {...swipe.handlers}>
+    <div className="show" data-testid="show" onClick={() => { if (!gestures.moved()) setControls(c => !c); }} {...gestures.handlers}>
       <div className="photo" key={current.id} data-testid="photo" data-id={current.id}>
-        <MediaImage media={current} fit="contain" onError={() => step(1)} />
+        <div className="zoom" style={gestures.style}><MediaImage media={current} fit="contain" onError={() => step(1)} /></div>
       </div>
       {!controls && caption}
       {controls && (

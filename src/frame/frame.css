@@ -15,7 +15,8 @@
 .frame.night { background: #000; }
 .quiet { color: var(--dim); }
 
-.show { position: absolute; inset: 0; touch-action: pan-y; }
+.show { position: absolute; inset: 0; touch-action: none; }
+.zoom { position: absolute; inset: 0; transform-origin: 0 0; }
 .photo { position: absolute; inset: 0; overflow: hidden; animation: appear 1.2s ease both; }
 @keyframes appear { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .photo { animation: none; } }
@@ -116,7 +117,7 @@
 .face { position: relative; width: 6.5em; height: 6.5em; border-radius: 50%; overflow: hidden; display: block; background: var(--panel); }
 .face.small { width: 3em; height: 3em; flex: none; }
 
-.viewer { position: fixed; inset: 0; background: #000; touch-action: pan-y; z-index: 2; }
+.viewer { position: fixed; inset: 0; background: #000; touch-action: none; overflow: hidden; z-index: 2; }
 .viewer-bar { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 0.6em; padding: 0.9em 1.1em; }
 .viewer-bar.top { top: 0; background: linear-gradient(rgb(var(--shade) / 0.75), transparent); }
 .viewer-bar.bottom { bottom: 0; background: linear-gradient(transparent, rgb(var(--shade) / 0.75)); justify-content: space-between; }

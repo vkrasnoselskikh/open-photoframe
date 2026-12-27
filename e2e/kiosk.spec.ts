@@ -305,3 +305,21 @@ test('иконки из манифеста есть на сайте, а экра
   expect(manifest.background_color).toBe('#1b1a19');
   await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(27, 26, 25)');
 });
+
+test('фото приближается двумя пальцами', async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, viewport: { width: 1280, height: 800 }, locale: 'ru-RU' });
+  const page = await context.newPage();
+  await page.goto(site.url);
+  await addPhotos(page, 'red');
+  const cdp = await context.newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', gap?: number) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: gap ? [{ x: 640 - gap, y: 400, id: 1 }, { x: 640 + gap, y: 400, id: 2 }] : [] });
+  const width = async () => (await page.locator('.zoom').boundingBox())!.width;
+  await touch('touchStart', 100);
+  for (let gap = 120; gap <= 300; gap += 20) await touch('touchMove', gap);
+  await touch('touchEnd');
+  await expect.poll(width).toBeCloseTo(3840, -1);
+  expect(await page.evaluate(() => visualViewport!.scale)).toBe(1);
+  await expect(page.getByRole('button', { name: 'Фотографии' })).toHaveCount(0);
+  await context.close();
+});
