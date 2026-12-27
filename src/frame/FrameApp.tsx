@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { isNight, showPlaylist, visibleGreeting } from '../domain/selectors';
+import { isNight, showPlaylist, visibleGreeting, visibleVideos } from '../domain/selectors';
 import { openDevice } from '../services/device';
 import type { Id, Media } from '../domain/types';
 import { takeInbox } from '../kiosk/inbox';
@@ -11,19 +11,24 @@ import { GreetingCard } from './Greeting';
 import { Gear } from './Gear';
 import { Library } from './Library';
 import { VideoScreen } from './VideoView';
-import { AddPhotos, type Busy, type Usb } from './AddPhotos';
+import { AddPhotos, COPYING, type Busy, type Usb } from './AddPhotos';
 import { Settings } from './Settings';
 import { Slideshow, type Screen } from './Slideshow';
 import { useIdle } from './useIdle';
+import { t } from '../text/ru';
 import './frame.css';
 
 const IDLE_MS = 60_000;
 /** Пока выбирают фото на телефоне, экран рамки никто не трогает. */
+const PICK_IDLE_MS = 60 * 60_000;
 const WAIT_IDLE_MS = 10 * 60_000;
 
 export function FrameApp() {
   const frame = useApp(s => s.frame);
   const now = useApp(s => s.world.now);
+  const kiosk = useKiosk();
+  const [notice, setNotice] = useState<'copy' | 'share' | null>(() =>
+    !kiosk ? null : new URLSearchParams(location.search).has('share') ? 'share' : localStorage.getItem(COPYING) ? 'copy' : null);
   const [screen, setScreen] = useState<Screen>('show');
   const [awake, setAwake] = useState(false);
   const [usb, setUsb] = useState<Usb | null>(null);
@@ -32,15 +37,15 @@ export function FrameApp() {
   const [video, setVideo] = useState<Id | null>(null);
   const [playing, setPlaying] = useState(false);
   const dispatch = useDispatch();
-  const kiosk = useKiosk();
-  const home = () => { setScreen('show'); setAlbum(null); setVideo(null); setPlaying(false); setAwake(false); setUsb(null); setBusy(null); };
-  useIdle(busy === 'wait' ? WAIT_IDLE_MS : IDLE_MS, (screen !== 'show' || awake || video !== null) && busy !== 'copy' && !playing, home);
+  const home = () => { setScreen('show'); setAlbum(null); setVideo(null); setPlaying(false); setAwake(false); setUsb(null); setBusy(null); setNotice(null); };
+  useIdle(busy === 'pick' ? PICK_IDLE_MS : busy === 'wait' ? WAIT_IDLE_MS : IDLE_MS, (screen !== 'show' || awake || video !== null || notice !== null) && busy !== 'copy' && !playing, home);
 
   useEffect(() => {
+    if (kiosk) return;
     const device = openDevice();
     device.on(e => { if (e.type === 'usb') { setUsb(e); setAwake(true); setScreen('add'); } });
     return device.close;
-  }, []);
+  }, [kiosk]);
 
   useEffect(() => {
     if (!kiosk) return;
@@ -48,6 +53,7 @@ export function FrameApp() {
     takeInbox().then(inbox => { if (inbox && !gone) { setUsb({ ...inbox, from: 'share' }); setAwake(true); setScreen('add'); } }, e => console.error(e));
     return () => { gone = true; };
   }, [kiosk]);
+  useEffect(() => { if (notice === 'share') history.replaceState(null, '', location.pathname); }, [notice]);
   useWakeLock();
   useUpdates(screen === 'show' && album === null && video === null && busy === null);
 
@@ -72,12 +78,21 @@ export function FrameApp() {
       {screen === 'library' && <Library onClose={home} onWatch={watch} onPlaying={setPlaying} />}
       {screen === 'ask' && <Ask onClose={home} onWatch={watch} onPlaying={setPlaying} />}
       {screen === 'settings' && <Settings onClose={home} />}
-      {(screen === 'add' || (screen === 'show' && empty)) && <AddPhotos usb={usb} onUsb={setUsb} onBusy={setBusy} onOpen={() => setScreen('add')} onClose={empty ? null : home} gear={gear} />}
+      {(screen === 'add' || (screen === 'show' && empty)) && <AddPhotos usb={usb} onUsb={setUsb} onBusy={setBusy} onOpen={() => setScreen('add')} onClose={empty ? null : home} gear={gear} onVideos={empty && visibleVideos(frame, now).length ? () => { setUsb(null); setScreen('library'); } : undefined} />}
       {film && <VideoScreen media={film} onPlaying={setPlaying} onClose={() => { setVideo(null); setPlaying(false); }} />}
       {greeting && !film && busy === null && !playing && (
         <GreetingCard from={greeting.from}
           onWatch={() => { dispatch({ type: 'setGreeting', id: greeting.id, status: 'seen' }); setVideo(greeting.mediaId); }}
           onLater={() => dispatch({ type: 'setGreeting', id: greeting.id, status: 'later' })} />
+      )}
+      {notice && busy === null && !greeting && (
+        <div className="overlay" role="dialog" aria-modal="true" aria-label={notice === 'copy' ? t.add.interrupted : t.add.shareFailed}>
+          <div className="card">
+            <h2>{notice === 'copy' ? t.add.interrupted : t.add.shareFailed}</h2>
+            <p>{notice === 'copy' ? t.add.interruptedHint : t.add.shareFailedHint}</p>
+            <button className="primary" onClick={() => { if (notice === 'copy') localStorage.removeItem(COPYING); setNotice(null); }}>{t.add.ok}</button>
+          </div>
+        </div>
       )}
     </main>
   );

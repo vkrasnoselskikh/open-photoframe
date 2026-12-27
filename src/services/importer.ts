@@ -46,8 +46,13 @@ export async function canShow(f: File): Promise<boolean> {
   } finally { URL.revokeObjectURL(url); }
 }
 
+const BIG = 64e6;
+const EDGE = 4e6;
+
 async function sha256(f: File): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', await f.arrayBuffer());
+  // Большое видео в памяти уронило бы вкладку: берём размер, начало и конец.
+  const whole = f.size <= BIG ? f : new Blob([String(f.size), f.slice(0, EDGE), f.slice(f.size - EDGE)]);
+  const digest = await crypto.subtle.digest('SHA-256', await whole.arrayBuffer());
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
 }
 
@@ -74,17 +79,21 @@ export async function importFiles(files: Picked[], o: ImportOptions): Promise<Im
   const known = new Set(o.known);
   const result: ImportResult = { media: [], skipped: 0, duplicates: 0, full: false };
 
+  /** Размер самого маленького файла, которому не хватило места. */
+  let tooBig = Infinity;
+  let broken = false;
   let batch: Media[] = [];
   const flush = async () => {
     const fits = o.save && batch.length ? await o.save(batch) : batch.length;
     result.media.push(...batch.slice(0, fits));
-    if (fits < batch.length) result.full = true;
+    if (fits < batch.length) result.full = broken = true;
     batch = [];
   };
 
   for (const [i, picked] of queue.entries()) {
     const f = picked.file;
     o.onProgress?.(i, queue.length);
+    if (looksLikeMedia(f) && f.size >= tooBig) continue;
     let hash: string;
     // Файл может не прочитаться: слишком большой или флешку вынули. Остальные это не останавливает.
     try {
@@ -93,7 +102,7 @@ export async function importFiles(files: Picked[], o: ImportOptions): Promise<Im
       if (known.has(hash)) { result.duplicates++; continue; }
       await put(hash, f);
     } catch (e) {
-      if (e instanceof DOMException && e.name === 'QuotaExceededError') { result.full = true; break; }
+      if (e instanceof DOMException && e.name === 'QuotaExceededError') { result.full = true; tooBig = f.size; continue; }
       result.skipped++;
       continue;
     }
@@ -103,7 +112,7 @@ export async function importFiles(files: Picked[], o: ImportOptions): Promise<Im
       takenAt: await takenAt(f), addedAt: o.now, topics: [], personIds: [], source: o.source, folder: folderOf(picked), hash, bytes: f.size,
     });
     if (batch.length >= BATCH) await flush();
-    if (result.full) break;
+    if (broken) break;
   }
   await flush();
   o.onProgress?.(queue.length, queue.length);

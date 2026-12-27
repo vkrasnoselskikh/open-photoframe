@@ -2,8 +2,10 @@
 // VERSION и FILES при сборке подставляет vite.config.ts.
 const VERSION = "__VERSION__";
 const FILES = __FILES__;
-const CACHE = `app-${VERSION}`;
 const HOME = self.registration.scope;
+// На одном домене могут жить две рамки в разных папках: чужие кеши не трогаем.
+const MINE = `app-${HOME}-`;
+const CACHE = MINE + VERSION;
 
 self.addEventListener('install', e => {
   // Не скачался хотя бы один файл – установка сорвётся и останется прежняя версия.
@@ -12,7 +14,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const key of await caches.keys()) if (key.startsWith('app-') && key !== CACHE) await caches.delete(key);
+    for (const key of await caches.keys()) if (key.startsWith(MINE) && key !== CACHE) await caches.delete(key);
     await self.clients.claim();
   })());
 });
@@ -24,10 +26,13 @@ self.addEventListener('message', e => { if (e.data === 'activate') self.skipWait
 async function receive(request) {
   try {
     const files = (await request.formData()).getAll('media');
-    const inbox = await caches.open('inbox');
+    const inbox = await caches.open(`inbox-${HOME}`);
     await Promise.all(files.map((f, i) => inbox.put(new URL(`inbox/${Date.now()}-${i}/${encodeURIComponent(f.name || 'photo')}`, HOME),
       new Response(f, { headers: { 'content-type': f.type, 'x-modified': String(f.lastModified || Date.now()) } }))));
-  } catch (error) { console.error(error); }
+  } catch (error) {
+    console.error(error);
+    return Response.redirect(new URL('?share=failed', HOME), 303);
+  }
   return Response.redirect(HOME, 303);
 }
 

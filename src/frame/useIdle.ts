@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 
 const EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const;
 
-export function useIdle(ms: number, active: boolean, onIdle: () => void) {
+export function useIdle(ms: number, active: boolean, onIdle: () => unknown) {
   const callback = useRef(onIdle);
   callback.current = onIdle;
   useEffect(() => {

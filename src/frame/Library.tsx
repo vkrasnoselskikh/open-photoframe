@@ -15,7 +15,7 @@ export function Library({ onClose, onWatch, onPlaying }: Props) {
   const frame = useApp(s => s.frame);
   const now = useApp(s => s.world.now);
   const kiosk = useKiosk();
-  const [tab, setTab] = useState<Tab>('people');
+  const [tab, setTab] = useState<Tab>(() => (frame.media.length && frame.media.every(m => m.kind === 'video') ? 'videos' : 'people'));
   const [opened, setOpened] = useState<{ kind: 'person' | 'album'; id: Id } | null>(null);
   const [viewing, setViewing] = useState<Id | null>(null);
 

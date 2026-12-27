@@ -106,6 +106,41 @@ test('новая версия ждёт минуту покоя и не прер�
   await expect(page.locator('img.whole')).toBeVisible();
 });
 
+test('обновление ждёт, пока занята другая вкладка рамки', async ({ context, page }) => {
+  await context.clock.install();
+  await page.goto(site.url);
+  await ready(page);
+  await addPhotos(page, 'red');
+  const other = await context.newPage();
+  await other.goto(site.url);
+  await other.getByTestId('show').click({ position: { x: 200, y: 200 } });
+  await other.getByRole('button', { name: 'Добавить' }).click();
+  const chooser = other.waitForEvent('filechooser');
+  await other.getByRole('button', { name: /Выбрать файлы/ }).click();
+  await chooser;
+  await site.release('Вторая');
+  expect(await update(page)).toBe(true);
+  await page.clock.fastForward(61_000);
+  await page.clock.fastForward(61_000);
+  await expect(other.getByRole('heading', { name: 'Добавьте фото' })).toBeVisible();
+  await expect(page).toHaveTitle('Фоторамка');
+  await other.locator('input[accept]').dispatchEvent('cancel');
+  await other.getByRole('button', { name: 'Назад' }).click();
+  await page.clock.fastForward(61_000);
+  await expect(page).toHaveTitle('Вторая');
+});
+
+test('фото, которые не удалось принять, не пропадают молча', async ({ page }) => {
+  await page.goto(site.url);
+  await ready(page);
+  await page.evaluate(() => {
+    // Тело, которое worker не сможет разобрать как форму.
+    const form = document.createElement('form'); form.method = 'post'; form.enctype = 'text/plain'; form.action = 'share';
+    document.body.append(form); form.submit();
+  });
+  await expect(page.getByRole('heading', { name: 'Не удалось принять фото' })).toBeVisible();
+});
+
 test('версия, которая скачалась не целиком, не ставится', async ({ page }) => {
   await page.clock.install();
   await page.goto(site.url);

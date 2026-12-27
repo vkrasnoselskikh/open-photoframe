@@ -48,4 +48,22 @@ describe('importFiles', () => {
     expect(r).toMatchObject({ skipped: 1, full: false });
     expect(r.media).toHaveLength(2);
   });
+  it('файл, который не поместился, не мешает меньшим', async () => {
+    const put = async (_: string, b: Blob) => { if (b.size > 50) throw new DOMException('', 'QuotaExceededError'); };
+    const r = await importFiles([file('big.mp4', 'x'.repeat(100), 'video/mp4'), file('1.jpg'), file('2.jpg')], { ...base, put });
+    expect(r.full).toBe(true);
+    expect(r.media).toHaveLength(2);
+  });
+  it('большое видео не читается в память целиком, но повтор узнаётся', async () => {
+    const big = (end: string) => {
+      const p = file('big.mp4', 'start', 'video/mp4');
+      Object.defineProperty(p.file, 'size', { value: 3e9 });
+      p.file.arrayBuffer = async () => { throw new Error('прочитан целиком'); };
+      p.file.slice = ((from: number) => new Blob([from === 0 ? 'start' : end])) as File['slice'];
+      return p;
+    };
+    const r = await importFiles([big('a'), big('a'), big('b')], base);
+    expect(r).toMatchObject({ skipped: 0, duplicates: 1 });
+    expect(r.media).toHaveLength(2);
+  });
 });

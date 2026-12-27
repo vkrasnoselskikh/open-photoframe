@@ -5,7 +5,7 @@ export interface Inbox { files: Picked[]; done: () => Promise<void> }
 /** Фото, которые прислали через «Поделиться». Удаляются только после done(). */
 export async function takeInbox(): Promise<Inbox | null> {
   if (!('caches' in globalThis)) return null;
-  const cache = await caches.open('inbox');
+  const cache = await caches.open(`inbox-${new URL(import.meta.env.BASE_URL, location.href).href}`);
   const keys = await cache.keys();
   const files: Picked[] = [];
   for (const key of keys) {
