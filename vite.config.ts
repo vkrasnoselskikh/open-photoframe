@@ -27,5 +27,5 @@ export default defineConfig({
   // Сайт может лежать в подпапке, например на GitHub Pages: BASE_PATH=/open-photoframe/
   base: process.env.BASE_PATH ?? '/',
   plugins: [react(), serviceWorker()],
-  test: { environment: 'jsdom', setupFiles: './src/test/setup.ts', include: ['src/**/*.test.{ts,tsx}'] },
+  test: { environment: 'jsdom', setupFiles: './src/test/setup.ts', include: ['src/**/*.test.{ts,tsx}', 'server/**/*.test.ts'] },
 });

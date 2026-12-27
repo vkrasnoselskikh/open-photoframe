@@ -5,5 +5,6 @@ import { afterEach } from 'vitest';
 
 afterEach(() => {
   cleanup();
-  localStorage.clear();
+  // У тестов сервера браузерного хранилища нет.
+  globalThis.localStorage?.clear();
 });
