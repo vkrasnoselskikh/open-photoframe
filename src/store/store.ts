@@ -92,4 +92,6 @@ export function useApp<T>(select: (s: AppState) => T): T {
   return useSyncExternalStore(store.subscribe, () => select(store.get()));
 }
 
+/** Настоящая рамка: показываем только то, что действительно работает. */
+export const useKiosk = () => useStore().kiosk;
 export const useDispatch = () => useStore().dispatch;

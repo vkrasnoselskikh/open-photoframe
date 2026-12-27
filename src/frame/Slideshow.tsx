@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MediaImage } from '../demo/MediaImage';
 import { relativeDay } from '../domain/selectors';
 import type { Media } from '../domain/types';
-import { useApp } from '../store/store';
+import { useApp, useKiosk } from '../store/store';
 import { t } from '../text/ru';
 import { Icon } from './icons';
 import { useIdle } from './useIdle';
@@ -14,6 +14,7 @@ const HIDE_CONTROLS_MS = 15_000;
 const PAUSE_MS = 60_000;
 
 export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Media[]; title?: string; go: (s: Screen) => void; onLoop?: () => void; gear?: React.ReactNode }) {
+  const kiosk = useKiosk();
   const now = useApp(s => s.world.now);
   const seconds = useApp(s => s.frame.settings.secondsPerPhoto);
   const drive = useApp(s => s.frame.drive);
@@ -72,7 +73,7 @@ export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Med
             <span className="grow" />
             <button className="big" onClick={() => go('add')}><Icon name="plus" />{t.show.add}</button>
             <button className="big" onClick={() => go('library')}><Icon name="albums" />{t.show.albums}</button>
-            <button className="big primary" onClick={() => go('ask')}><Icon name="mic" />{t.show.ask}</button>
+            <button className="big primary" onClick={() => go('ask')}><Icon name={kiosk ? 'search' : 'mic'} />{t.show.ask}</button>
           </div>
         </div>
       )}

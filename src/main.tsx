@@ -1,26 +1,21 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import './base.css';
-import { Workbench } from './debug/Workbench';
 import { FrameApp } from './frame/FrameApp';
-import { PortalApp } from './portal/PortalApp';
-import { SendPage } from './send/SendPage';
-import { createStore, StoreContext } from './store/store';
+import { keepForever } from './store/blobs';
+import { openKiosk } from './store/kiosk';
+import { StoreContext } from './store/store';
 
-const store = createStore('photoframe');
+const RETRY_MS = 30_000;
+/** За рамкой никто не следит: после сбоя она должна подняться сама. */
+const retry = (e: unknown) => { console.error(e); setTimeout(() => location.reload(), RETRY_MS); };
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <StoreContext value={store}>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/frame" element={<FrameApp />} />
-          <Route path="/portal" element={<PortalApp />} />
-          <Route path="/send" element={<SendPage />} />
-          <Route path="*" element={<Workbench />} />
-        </Routes>
-      </BrowserRouter>
-    </StoreContext>
-  </StrictMode>,
-);
+async function start() {
+  if (/^debug(\/|$)/.test(location.pathname.slice(import.meta.env.BASE_URL.length))) return (await import('./debug/routes')).debugApp;
+  const store = await openKiosk();
+  void keepForever();
+  return <StoreContext value={store}><FrameApp /></StoreContext>;
+}
+
+const root = createRoot(document.getElementById('root')!, { onUncaughtError: retry });
+start().then(app => root.render(<StrictMode>{app}</StrictMode>), retry);

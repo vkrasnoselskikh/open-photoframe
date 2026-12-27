@@ -2,17 +2,18 @@ import { useRef, useState, type ReactNode } from 'react';
 import { demoUsb } from '../demo/photos';
 import { inChosenFolders } from '../domain/selectors';
 import { folderOf, importFiles, looksLikeMedia, pick, saveMedia, type ImportResult, type Picked } from '../services/importer';
-import { useApp, useDispatch, useStore } from '../store/store';
+import { useApp, useDispatch, useKiosk, useStore } from '../store/store';
 import { t } from '../text/ru';
 import { BindCode } from './BindCode';
 import { Icon, type IconName } from './icons';
 import { Qr } from './Qr';
 
-export type Usb = { demo: true } | { demo?: false; files: Picked[] };
-type Step = 'ways' | 'usb' | 'phone' | 'bluetooth' | 'cloud';
+export type Usb = { demo: true } | { demo?: false; files: Picked[]; from?: 'files' | 'share' };
+type Step = 'ways' | 'usb' | 'share' | 'phone' | 'bluetooth' | 'cloud';
 /** 'copy' – рамка занята; 'wait' – ждёт телефон и не должна быстро возвращаться к показу. */
 export type Busy = 'copy' | 'wait' | null;
 
+const BASE = import.meta.env.BASE_URL;
 const DEMO_COPY_MS = 1_200;
 
 interface Props { usb: Usb | null; onUsb: (u: Usb | null) => void; onBusy: (b: Busy) => void; onOpen: () => void; onClose: (() => void) | null; gear?: ReactNode }
@@ -22,28 +23,33 @@ export function AddPhotos({ usb, onUsb, onBusy, onOpen, onClose, gear }: Props) 
   const now = useApp(s => s.world.now);
   const name = useApp(s => s.frame.settings.name);
   const dispatch = useDispatch();
+  const kiosk = useKiosk();
+  const files = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<Step>('ways');
   const go = (s: Step) => { setStep(s); onOpen(); onBusy(s === 'phone' || s === 'bluetooth' || s === 'cloud' ? 'wait' : null); };
   const back = () => { go('ways'); onUsb(null); };
 
-  if (usb) return <UsbCopy key={usb.demo ? 'demo' : usb.files.length} usb={usb} onBusy={onBusy} onBack={back} onDone={() => { back(); onClose?.(); }} />;
+  if (usb) return <UsbCopy key={usb.demo ? 'demo' : `${usb.from}-${usb.files.length}`} usb={usb} onBusy={onBusy} onBack={back} onDone={() => { back(); onClose?.(); }} />;
 
   if (step !== 'ways') {
-    const titles = { usb: t.add.usbWait, phone: t.add.phoneTitle, bluetooth: t.add.bluetoothTitle, cloud: t.add.cloudTitle };
+    const titles = { usb: t.add.usbWait, share: t.add.shareTitle, phone: t.add.phoneTitle, bluetooth: t.add.bluetoothTitle, cloud: t.add.cloudTitle };
     return (
       <section className="page">
         <header className="page-head"><button aria-label={t.common.back} onClick={back}><Icon name="back" /></button><h1>{titles[step]}</h1></header>
         <div className="center">
-          {step === 'usb' && <><Icon name="usb" /><p>{t.add.usbWaitHint}</p><FolderButton onFiles={files => onUsb({ files })} /></>}
-          {step === 'phone' && <><div className="row"><Qr text={`${location.origin}/send`} /><Steps items={t.add.phoneSteps} /></div><a className="quiet" href="/send" target="_blank" rel="noreferrer">{t.add.phoneLink}</a><Received source="phone" onWatch={onClose} /></>}
+          {step === 'usb' && <><Icon name="usb" /><p>{kiosk ? t.add.usbPickHint : t.add.usbWaitHint}</p><FolderButton onFiles={files => onUsb({ files })} /></>}
+          {step === 'share' && <><Icon name="share" /><Steps items={t.add.shareSteps} /><p className="quiet">{t.add.shareNote}</p></>}
+          {step === 'phone' && <><div className="row"><Qr text={`${location.origin}${BASE}debug/send`} /><Steps items={t.add.phoneSteps} /></div><a className="quiet" href={`${BASE}debug/send`} target="_blank" rel="noreferrer">{t.add.phoneLink}</a><Received source="phone" onWatch={onClose} /></>}
           {step === 'bluetooth' && <><Steps items={t.add.bluetoothSteps(name)} /><Received source="bluetooth" onWatch={onClose} /></>}
-          {step === 'cloud' && <><BindCode /><a className="quiet" href="/portal" target="_blank" rel="noreferrer">{t.add.portalLink}</a></>}
+          {step === 'cloud' && <><BindCode /><a className="quiet" href={`${BASE}debug/portal`} target="_blank" rel="noreferrer">{t.add.portalLink}</a></>}
         </div>
       </section>
     );
   }
 
-  const ways: [Step | 'airdrop', IconName, string, string][] = [
+  const ways: [Step | 'airdrop' | 'files', IconName, string, string][] = kiosk ? [
+    ['usb', 'usb', t.add.usb, t.add.usbHint], ['files', 'files', t.add.files, t.add.filesHint], ['share', 'share', t.add.share, t.add.shareHint],
+  ] : [
     ['usb', 'usb', t.add.usb, t.add.usbHint], ['phone', 'phone', t.add.phone, t.add.phoneHint], ['bluetooth', 'bluetooth', t.add.bluetooth, t.add.bluetoothHint],
     ['cloud', 'cloud', t.add.cloud, t.add.cloudHint], ['airdrop', 'airdrop', t.add.airdrop, t.add.airdropHint],
   ];
@@ -58,9 +64,10 @@ export function AddPhotos({ usb, onUsb, onBusy, onOpen, onClose, gear }: Props) 
       </header>
       <div className="ways">
         {ways.map(([id, icon, title, hint]) => (
-          <button key={id} className="way" disabled={id === 'airdrop'} onClick={() => { if (id !== 'airdrop') go(id); }}><Icon name={icon} />{title} <small>{hint}</small></button>
+          <button key={id} className="way" disabled={id === 'airdrop'} onClick={() => { if (id === 'files') files.current?.click(); else if (id !== 'airdrop') go(id); }}><Icon name={icon} />{title} <small>{hint}</small></button>
         ))}
       </div>
+      {kiosk && <input ref={files} type="file" multiple hidden accept="image/*,video/*" onChange={e => { const picked = pick(e.target.files ?? []); e.target.value = ''; if (picked.length) { onOpen(); onUsb({ files: picked, from: 'files' }); } }} />}
       {!onboarded && <div className="row"><button className="plain" onClick={() => dispatch({ type: 'finishOnboarding' })}>{t.add.skip}</button></div>}
     </section>
   );
@@ -96,6 +103,7 @@ function UsbCopy({ usb, onBusy, onBack, onDone }: { usb: Usb; onBusy: (b: Busy) 
   const [progress, setProgress] = useState<[number, number] | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
 
+  const byHand = !usb.demo && usb.from !== undefined;
   const items = usb.demo ? demoUsb(now) : usb.files.filter(p => looksLikeMedia(p.file));
   const folder = (x: (typeof items)[number]) => ('file' in x ? folderOf(x) : x.folder);
   const folders = [...new Set(items.map(folder))].filter(f => f !== undefined);
@@ -140,14 +148,14 @@ function UsbCopy({ usb, onBusy, onBack, onDone }: { usb: Usb; onBusy: (b: Busy) 
       <section className="page"><div className="center" role="status">
         <h1>{t.add.copying}</h1>
         <div className="progress"><div style={{ width: `${total ? (done / total) * 100 : 0}%` }} /></div>
-        <p>{t.add.progress(done, total)}</p><p className="quiet">{t.add.copyingHint}</p>
+        <p>{t.add.progress(done, total)}</p>{!byHand && <p className="quiet">{t.add.copyingHint}</p>}
       </div></section>
     );
   }
   return (
     <section className="page">
       <header className="page-head"><button aria-label={t.common.back} onClick={onBack}><Icon name="back" /></button>
-        <h1>{items.length === 0 ? t.add.usbEmpty : usb.demo ? t.add.usbFound(items.length) : t.add.usbFoundFiles(items.length)}</h1></header>
+        <h1>{items.length === 0 ? (byHand ? t.add.noneChosen : t.add.usbEmpty) : byHand ? t.add.chosen(items.length) : usb.demo ? t.add.usbFound(items.length) : t.add.usbFoundFiles(items.length)}</h1></header>
       {items.length > 0 && <div className="row"><button className="primary" onClick={() => copy()}>{t.add.copyAll}</button></div>}
       {folders.length > 1 && <><p>{t.add.orFolder}</p><div className="row">{folders.map(f => <button key={f} onClick={() => copy(f)}>{f} <span className="quiet">{items.filter(x => folder(x) === f).length}</span></button>)}</div></>}
     </section>

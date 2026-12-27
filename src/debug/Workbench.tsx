@@ -6,6 +6,7 @@ import './debug.css';
 
 /** Размер экрана в CSS-пикселях, как его видит приложение на планшете. */
 const SCREENS = { 8: [960, 600], 11: [1280, 800], 13: [1480, 925] } as const;
+const BASE = `${import.meta.env.BASE_URL}debug/`;
 const BEZEL = 28;
 
 export function Workbench() {
@@ -31,16 +32,16 @@ export function Workbench() {
     <div className="bench">
       <DebugPanel />
       <section className="stage">
-        <p className="stage-title"><strong>{t.debug.frame}</strong> <a href="/frame" target="_blank" rel="noreferrer">{t.debug.openSeparately}</a></p>
+        <p className="stage-title"><strong>{t.debug.frame}</strong> <a href={`${BASE}frame`} target="_blank" rel="noreferrer">{t.debug.openSeparately}</a></p>
         <div ref={stage}>
           <div className="device-box" style={{ width: (width + BEZEL * 2) * scale, height: (height + BEZEL * 2) * scale }}>
-            <div className="device" style={{ transform: `scale(${scale})`, padding: BEZEL }}><iframe title={t.debug.frame} src="/frame" width={width} height={height} /></div>
+            <div className="device" style={{ transform: `scale(${scale})`, padding: BEZEL }}><iframe title={t.debug.frame} src={`${BASE}frame`} width={width} height={height} /></div>
           </div>
         </div>
       </section>
       <section className="phone">
-        <p className="stage-title"><strong>{t.debug.portal}</strong> <a href="/portal" target="_blank" rel="noreferrer">{t.debug.openSeparately}</a></p>
-        <iframe title={t.debug.portal} src="/portal" />
+        <p className="stage-title"><strong>{t.debug.portal}</strong> <a href={`${BASE}portal`} target="_blank" rel="noreferrer">{t.debug.openSeparately}</a></p>
+        <iframe title={t.debug.portal} src={`${BASE}portal`} />
       </section>
     </div>
   );

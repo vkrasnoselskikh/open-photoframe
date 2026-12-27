@@ -7,7 +7,7 @@ import type { Id, Media } from '../domain/types';
 import { demoLlm, LLM_TIMEOUT_MS } from '../services/model';
 import { demoSpeech } from '../services/speech';
 import type { Llm } from '../services/types';
-import { useApp, useDispatch } from '../store/store';
+import { useApp, useDispatch, useKiosk } from '../store/store';
 import { t } from '../text/ru';
 import { Icon } from './icons';
 import { Viewer } from './Viewer';
@@ -18,6 +18,7 @@ export function Ask({ onClose, onWatch, onPlaying, llm }: Props) {
   const frame = useApp(s => s.frame);
   const now = useApp(s => s.world.now);
   const hardware = useApp(s => s.world.llm);
+  const kiosk = useKiosk();
   const dispatch = useDispatch();
   const [text, setText] = useState('');
   const [heard, setHeard] = useState(false);
@@ -45,7 +46,7 @@ export function Ask({ onClose, onWatch, onPlaying, llm }: Props) {
     // Сначала мгновенный простой поиск, затем уточнение моделью.
     const simple = parseQuery(q, ctx);
     setFound(simple ? applyFilter(media, ctx.albums, simple) : []);
-    const model = llm ?? demoLlm(hardware);
+    const model = llm ?? (kiosk ? null : demoLlm(hardware));
     setRefining(model !== null);
     if (!model) return;
     const timer = setTimeout(() => mine.abort(), LLM_TIMEOUT_MS);
@@ -81,17 +82,17 @@ export function Ask({ onClose, onWatch, onPlaying, llm }: Props) {
   return (
     <section className="page">
       <header className="page-head"><button aria-label={t.common.back} onClick={onClose}><Icon name="back" /></button><h1>{t.ask.title}</h1><span className="grow" />
-        {asked !== null && media.length > 0 && <button className={listening ? 'primary' : ''} onClick={listen}><Icon name="mic" />{listening ? t.ask.listening : t.ask.speak}</button>}
+        {!kiosk && asked !== null && media.length > 0 && <button className={listening ? 'primary' : ''} onClick={listen}><Icon name="mic" />{listening ? t.ask.listening : t.ask.speak}</button>}
       </header>
       {media.length === 0 ? <div className="center"><p>{t.ask.noPhotos}</p></div> : <>
-        {asked === null && (
+        {!kiosk && asked === null && (
           <div className="center">
             <button className={`mic-button${listening ? ' on' : ''}`} aria-label={t.ask.speak} aria-pressed={listening} onClick={listen}><Icon name="mic" /></button>
             {listening && <p role="status">{t.ask.listening}</p>}
           </div>
         )}
         <form className="ask-line" onSubmit={e => { e.preventDefault(); void search(text); }}>
-          <input aria-label={heard ? t.ask.heard : t.ask.type} placeholder={t.ask.type} value={text} maxLength={200} onChange={e => setText(e.target.value)} />
+          <input aria-label={heard ? t.ask.heard : t.ask.type} placeholder={kiosk ? t.ask.typeOnly : t.ask.type} value={text} maxLength={200} onChange={e => setText(e.target.value)} />
           <button type="submit" className="primary" disabled={!text.trim()}>{t.ask.find}</button>
         </form>
         {asked === null && hints.length > 0 && <div className="row"><span className="quiet">{t.ask.examples}</span>{hintButtons}</div>}

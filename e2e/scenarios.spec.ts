@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const open = async (page: Page) => {
-  await page.goto('/');
+  await page.goto('/debug');
   return { frame: page.frameLocator('iframe[title="Рамка"]'), portal: page.frameLocator('iframe[title="Кабинет"]'), panel: page.getByRole('complementary', { name: 'Панель отладки' }) };
 };
 type App = Awaited<ReturnType<typeof open>>;
@@ -122,7 +122,7 @@ test('6. рамка не в сети: изменение из кабинета �
 });
 
 test('7. свои файлы: копируются, переживают перезагрузку, повторно не дублируются', async ({ page }) => {
-  await page.goto('/send');
+  await page.goto('/debug/send');
   const png = (color: string) => page.evaluate(async c => {
     const canvas = document.createElement('canvas'); canvas.width = 300; canvas.height = 500;
     const g = canvas.getContext('2d')!; g.fillStyle = c; g.fillRect(0, 0, 300, 500);
@@ -138,7 +138,7 @@ test('7. свои файлы: копируются, переживают пер�
   await expect(page.getByText(/Пропущено: 1/)).toBeVisible();
   await page.getByLabel('Выбрать фото').setInputFiles(files);
   await expect(page.getByText('Уже были на рамке: 2')).toBeVisible();
-  await page.goto('/frame');
+  await page.goto('/debug/frame');
   const img = page.locator('img.whole');
   await expect(img).toBeVisible();
   expect(await img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(300);

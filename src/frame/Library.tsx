@@ -3,7 +3,7 @@ import { Face } from '../demo/Face';
 import { MediaImage } from '../demo/MediaImage';
 import { newestFirst, visibleMedia, visibleVideos } from '../domain/selectors';
 import type { Id, Media } from '../domain/types';
-import { useApp } from '../store/store';
+import { useApp, useKiosk } from '../store/store';
 import { t } from '../text/ru';
 import { Icon } from './icons';
 import { Viewer } from './Viewer';
@@ -14,6 +14,7 @@ interface Props { onClose: () => void; onWatch: (title: string, media: Media[]) 
 export function Library({ onClose, onWatch, onPlaying }: Props) {
   const frame = useApp(s => s.frame);
   const now = useApp(s => s.world.now);
+  const kiosk = useKiosk();
   const [tab, setTab] = useState<Tab>('people');
   const [opened, setOpened] = useState<{ kind: 'person' | 'album'; id: Id } | null>(null);
   const [viewing, setViewing] = useState<Id | null>(null);
@@ -55,7 +56,7 @@ export function Library({ onClose, onWatch, onPlaying }: Props) {
       {opened && <div className="grid">{list.map(tile)}</div>}
       {!opened && tab === 'people' && (people.length
         ? <div className="people">{people.map(p => <button key={p.id} className="person" onClick={() => setOpened({ kind: 'person', id: p.id })}><Face person={p} />{p.name ?? t.common.whoIsIt} <small className="quiet">{t.library.count(byPerson(p.id).length)}</small></button>)}</div>
-        : <div className="center"><p>{t.library.peopleHint}</p></div>)}
+        : <div className="center"><p>{kiosk ? t.library.peopleByHand : t.library.peopleHint}</p></div>)}
       {!opened && tab === 'albums' && (albums.length
         ? <div className="grid">{albums.map(a => { const items = byAlbum(a.id); return <button key={a.id} className="tile" onClick={() => setOpened({ kind: 'album', id: a.id })}>{items[0] && <MediaImage media={items[0]} />}<span className="tile-label">{a.name} <small>{t.library.count(items.length)}</small></span></button>; })}</div>
         : <div className="center"><p>{t.library.empty}</p></div>)}

@@ -3,6 +3,7 @@ const PATHS = {
   mic: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18',
   usb: 'M8 10V3h8v7M6 10h12v11H6zM11 6v1M13 6v1', phone: 'M7 3h10v18H7zM11 18h2', bluetooth: 'M7 8l10 8-5 4V4l5 4-10 8', airdrop: 'M12 21l5-7H7zM5 17a9 9 0 1 1 14 0M8 13a5 5 0 1 1 8 0',
   cloud: 'M7 18a4 4 0 0 1 0-8 6 6 0 0 1 11-1 4.500 4.500 0 0 1 0 9z', gear: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5',
+  files: 'M4 6h6l2 2h8v11H4zM12 11v5M9.5 13.500h5', share: 'M12 15V4M8 8l4-4 4 4M5 12v8h14v-8', search: 'M10.5 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L20 20',
   person: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-5 4-7 8-7s8 2 8 7', check: 'M5 12l5 5L20 7', keyboard: 'M3 6h18v12H3zM7 10h.1M11 10h.1M15 10h.1M8 14h8', heart: 'M12 20s-8-5-8-11a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z',
 };
 export type IconName = keyof typeof PATHS;

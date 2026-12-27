@@ -19,7 +19,7 @@ export function BindCode() {
   return (
     <>
       <p>{t.add.cloudSteps}</p>
-      <div className="row"><Qr text={`${location.origin}/portal`} /><div><p className="code">{bindCode.code.slice(0, 3)}&nbsp;{bindCode.code.slice(3)}</p><p className="quiet">{t.add.codeLives}</p></div></div>
+      <div className="row"><Qr text={`${location.origin}${import.meta.env.BASE_URL}debug/portal`} /><div><p className="code">{bindCode.code.slice(0, 3)}&nbsp;{bindCode.code.slice(3)}</p><p className="quiet">{t.add.codeLives}</p></div></div>
     </>
   );
 }
