@@ -281,3 +281,13 @@ test('без сети рамка по координатам в фото под�
   await expect(page.getByText('Нашлось: 1 фото')).toBeVisible();
   await site.on();
 });
+
+test('иконки из манифеста есть на сайте, а экран тёмный ещё до запуска рамки', async ({ page }) => {
+  const manifest = await (await page.request.get(`${site.url}manifest.webmanifest`)).json() as { background_color: string; icons: { src: string; sizes: string }[] };
+  await page.route('**/*.js', r => r.abort());
+  await page.goto(site.url);
+  const sizes = await page.evaluate(srcs => Promise.all(srcs.map(async src => { const i = new Image(); i.src = src; await i.decode(); return `${i.width}x${i.height}`; })), manifest.icons.map(i => i.src));
+  expect(sizes).toEqual(manifest.icons.map(i => i.sizes));
+  expect(manifest.background_color).toBe('#1b1a19');
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(27, 26, 25)');
+});
