@@ -2,6 +2,7 @@ import exifr from 'exifr';
 import { localIso } from '../domain/dates';
 import type { Id, Media } from '../domain/types';
 import { putBlob } from '../store/blobs';
+import type { Store } from '../store/store';
 
 export interface ImportOptions {
   source: Id;
@@ -56,6 +57,13 @@ async function takenAt(f: File): Promise<string> {
   return localIso(new Date(f.lastModified));
 }
 
+/** Записывает фото в память рамки; если всё не помещается – сколько поместится. */
+export function saveMedia(dispatch: Store['dispatch'], result: ImportResult): ImportResult {
+  let { media } = result;
+  while (!dispatch({ type: 'addMedia', media }) && media.length) media = media.slice(0, Math.floor(media.length / 2));
+  return { ...result, media, full: result.full || media.length < result.media.length };
+}
+
 export async function importFiles(files: Picked[], o: ImportOptions): Promise<ImportResult> {
   const { decode = canShow, put = putBlob } = o;
   const queue = files.filter(p => !isHidden(p.file));
@@ -65,10 +73,12 @@ export async function importFiles(files: Picked[], o: ImportOptions): Promise<Im
   for (const [i, picked] of queue.entries()) {
     const f = picked.file;
     o.onProgress?.(i, queue.length);
-    if (!looksLikeMedia(f) || !(await decode(f))) { result.skipped++; continue; }
-    const hash = await sha256(f);
-    if (known.has(hash)) { result.duplicates++; continue; }
+    let hash: string;
+    // Файл может не прочитаться: слишком большой или флешку вынули. Остальные это не останавливает.
     try {
+      if (!looksLikeMedia(f) || !(await decode(f))) { result.skipped++; continue; }
+      hash = await sha256(f);
+      if (known.has(hash)) { result.duplicates++; continue; }
       await put(hash, f);
     } catch (e) {
       if (e instanceof DOMException && e.name === 'QuotaExceededError') { result.full = true; break; }

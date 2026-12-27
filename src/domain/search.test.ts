@@ -58,3 +58,23 @@ describe('applyFilter', () => {
     s.forEach(q => expect(find(q).length).toBeGreaterThan(0));
   });
 });
+
+describe('имена, у которых меняется основа', () => {
+  const named = (name: string, q: string) => parseQuery(q, { ...ctx, people: [{ id: 'p', name }] })?.personIds ?? [];
+  it.each([['Юрий', 'фото Юрия'], ['Юрий', 'с Юрием'], ['Дмитрий', 'с Дмитрием'], ['Павел', 'с Павлом'], ['Лев', 'фото Льва'], ['Отец', 'с отцом'], ['Дочка', 'фото дочек'],
+    ['Игорёк', 'с Игорьком'], ['Дочь', 'с дочерью'], ['Мать', 'фото матери']])('%s: «%s»', (name, q) => expect(named(name, q)).toEqual(['p']));
+  it.each([['Олег', 'фото Ольги'], ['Марина', 'фото Марка'], ['Лев', 'левый берег']])('%s – не «%s»', (name, q) => expect(named(name, q)).toEqual([]));
+});
+
+it('«этой зимой» в декабре – текущая зима, в мае – прошедшая', () => {
+  expect(parseQuery('этой зимой', { ...ctx, now: '2026-12-27T10:00:00' })).toMatchObject({ from: '2026-12-01', to: '2027-02-28' });
+  expect(parse('этой зимой')).toMatchObject({ from: '2025-12-01', to: '2026-02-28' });
+});
+
+describe('альбом, сохранённый из запроса', () => {
+  const album = { id: 's', name: 'Миша', asked: 'Миша', mediaIds: ['old'], origin: 'ask' as const };
+  const media = [m('old', { personIds: ['misha'] }), m('new', { personIds: ['misha'] })];
+  const find = (a: typeof album, q: string) => { const c = { ...ctx, albums: [a] }; return applyFilter(media, c.albums, parseQuery(q, c)!).map(x => x.id).sort(); };
+  it('не прячет новые фото по тому же запросу', () => expect(find(album, 'покажи Мишу')).toEqual(['new', 'old']));
+  it('под своим именем находится как альбом', () => expect(find({ ...album, name: 'Лучшее' }, 'лучшее')).toEqual(['old']));
+});

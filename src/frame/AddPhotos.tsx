@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { demoUsb } from '../demo/photos';
-import { folderOf, importFiles, looksLikeMedia, pick, type ImportResult, type Picked } from '../services/importer';
+import { inChosenFolders } from '../domain/selectors';
+import { folderOf, importFiles, looksLikeMedia, pick, saveMedia, type ImportResult, type Picked } from '../services/importer';
 import { useApp, useDispatch } from '../store/store';
 import { t } from '../text/ru';
 import { BindCode } from './BindCode';
@@ -89,7 +90,8 @@ export function FolderButton({ onFiles, label = t.add.usbPick }: { onFiles: (f: 
 
 function UsbCopy({ usb, onBusy, onBack, onDone }: { usb: Usb; onBusy: (b: Busy) => void; onBack: () => void; onDone: () => void }) {
   const now = useApp(s => s.world.now);
-  const media = useApp(s => s.frame.media);
+  const frame = useApp(s => s.frame);
+  const media = frame.media.filter(m => inChosenFolders(frame, m));
   const dispatch = useDispatch();
   const [progress, setProgress] = useState<[number, number] | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
@@ -116,8 +118,7 @@ function UsbCopy({ usb, onBusy, onBack, onDone }: { usb: Usb; onBusy: (b: Busy) 
       setProgress([0, files.length]);
       r = await importFiles(files, { source: 'usb', now, known, onProgress: (a, b) => setProgress([a, b]) });
     }
-    dispatch({ type: 'addMedia', media: r.media });
-    setResult(r);
+    setResult(saveMedia(dispatch, r));
     onBusy(null);
   };
 

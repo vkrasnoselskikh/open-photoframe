@@ -24,10 +24,24 @@ const ENDINGS = new Set(('|а|я|ы|и|у|ю|е|о|ь|й|ой|ей|ьей|ью|�
 
 const stem = (word: string) => word.replace(/(ый|ий|ой|ая|яя|ое|ее|[аеиоуыюяьй])$/, '');
 
+const IRREGULAR: Record<string, string> = { лев: 'льв', мать: 'матер', дочь: 'дочер' };
+
+/** Основы слова, включая беглую гласную: Юрий – юри, Павел – павл, отец – отц, Игорек – игорьк. */
+function bases(word: string): string[] {
+  if (IRREGULAR[word]) return [IRREGULAR[word]];
+  const found = [stem(word)];
+  if (/ий$/.test(word)) found.push(word.slice(0, -1));
+  const fleeting = /^(.+[^аеиоуыэюя])[ео]([лцк])$/.exec(word);
+  if (fleeting) found.push(fleeting[1] + fleeting[2], `${fleeting[1]}ь${fleeting[2]}`);
+  return found.filter(b => b.length >= 2);
+}
+
 function wordMatches(target: string, spoken: string): boolean {
   if (spoken === target) return true;
-  const base = stem(target);
-  return base.length >= 2 && spoken.startsWith(base) && ENDINGS.has(spoken.slice(base.length));
+  // Дочка – дочек, Санька – санек.
+  const many = /^(.+[^аеиоуыэюяь])ь?ка$/.exec(target);
+  if (many && (spoken === `${many[1]}ек` || spoken === `${many[1]}ок`)) return true;
+  return bases(target).some(b => spoken.startsWith(b) && ENDINGS.has(spoken.slice(b.length)));
 }
 
 const saysAll = (title: string, spoken: string[]) => {
@@ -73,7 +87,7 @@ function parsePeriod(spoken: string[], now: string): Period {
 
   if (part) {
     if (yearWord) return inYear(...part, Number(yearWord));
-    if (current) return inYear(...part, thisYear);
+    if (current) return inYear(...part, part[0] > part[1] && today.slice(5) >= part[0] ? thisYear + 1 : thisYear);
     if (past) return inYear(...part, `${thisYear}-${part[1]}` < today ? thisYear : thisYear - 1);
     return { yearly: { from: part[0], to: part[1] } };
   }
@@ -95,6 +109,10 @@ export function parseQuery(text: string, ctx: QueryContext): Filter | null {
     topics: ctx.topics.filter(t => (TOPIC_HINTS[t] ? spoken.some(w => TOPIC_HINTS[t].test(w)) : saysAll(t, spoken))),
     albumIds: ctx.albums.filter(a => saysAll(a.name, spoken)).map(a => a.id),
   };
+  // Альбом, названный самим запросом, – снимок на тот день. Ищем заново, чтобы попали новые фото.
+  const snapshots = ctx.albums.filter(a => a.asked === a.name && filter.albumIds.includes(a.id)).map(a => a.id);
+  const others = filter.albumIds.filter(id => !snapshots.includes(id));
+  if (filter.personIds.length || filter.from || filter.yearly || filter.places.length || filter.topics.length || others.length) filter.albumIds = others;
   const empty = !filter.personIds.length && !filter.from && !filter.yearly
     && !filter.places.length && !filter.topics.length && !filter.albumIds.length;
   return empty ? null : filter;

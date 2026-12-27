@@ -10,6 +10,8 @@ import { useSwipe } from './useSwipe';
 
 export type Screen = 'show' | 'library' | 'ask' | 'add' | 'settings';
 const HIDE_CONTROLS_MS = 15_000;
+/** Забытая пауза не должна останавливать рамку навсегда. */
+const PAUSE_MS = 60_000;
 
 export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Media[]; title?: string; go: (s: Screen) => void; onLoop?: () => void; gear?: React.ReactNode }) {
   const now = useApp(s => s.world.now);
@@ -40,6 +42,7 @@ export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Med
     return () => clearInterval(timer);
   }, [current.id, paused, seconds]);
   useIdle(HIDE_CONTROLS_MS, controls, () => setControls(false));
+  useIdle(PAUSE_MS, paused, () => setPaused(false));
   const swipe = useSwipe(step);
 
   const caption = (

@@ -30,6 +30,6 @@ export function MediaImage({ media, onError, fit = 'cover' }: { media: Media; on
   if (!url) return null;
   // Снимок целиком, а поля закрывает его же размытая копия: вертикальные фото не обрезаются.
   return fit === 'contain'
-    ? <><img className="art blur" src={url} alt="" /><img className="art whole" src={url} alt="" onError={() => fail.current?.()} /></>
-    : <img className="art" src={url} alt="" onError={() => fail.current?.()} />;
+    ? <><img draggable={false} className="art blur" src={url} alt="" /><img draggable={false} className="art whole" src={url} alt="" onError={() => fail.current?.()} /></>
+    : <img draggable={false} className="art" src={url} alt="" onError={() => fail.current?.()} />;
 }

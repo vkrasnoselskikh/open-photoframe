@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkBindCode, initialState, reducer } from './reducer';
+import { showPlaylist, visibleMedia } from './selectors';
 import type { Action, AppState, Media } from './types';
 
 const T = (hhmm: string) => `2026-05-10T${hhmm}:00.000Z`;
@@ -118,4 +119,30 @@ describe('облако', () => {
     expect(s.frame.media.map(m => m.id)).toEqual(['v']);
     expect(s.portal.pendingGreetings).toEqual([]);
   });
+});
+
+describe('выбранные папки', () => {
+  const drive = () => run(bound(), { type: 'addCloudMedia', media: [photo('a', { folder: 'Дача' }), photo('b', { folder: 'Работа' })] }, { type: 'connectDrive' });
+  const only = (folders: string[]): Action => ({ type: 'changeSettings', from: 'portal', patch: { folders } });
+  const shown = (s: AppState) => showPlaylist(s.frame).map(x => x.id).sort();
+  it('действуют и на уже скопированное, выбор можно вернуть', () => {
+    const s = run(drive(), only(['Дача']));
+    expect(shown(s)).toEqual(['a']);
+    expect(visibleMedia(s.frame, s.world.now).map(x => x.id)).toEqual(['a']);
+    expect(shown(run(s, only([])))).toEqual(['a', 'b']);
+  });
+  it('не прячут фото с флешки, даже если такое же есть в Drive', () => {
+    const s = run(drive(), only(['Дача']), { type: 'addMedia', media: [photo('u', { hash: 'h-b', source: 'usb', folder: 'Работа' })] });
+    expect(shown(s)).toEqual(['a', 'b']);
+  });
+});
+
+it('после возврата даты настройки снова меняются', () => {
+  const day = 86_400_000;
+  let s = start();
+  s = { ...s, world: { ...s.world, clockOffset: 5 * day, now: new Date(Date.parse(T('10:00')) + 5 * day).toISOString() } };
+  s = run(s, { type: 'changeSettings', from: 'frame', patch: { secondsPerPhoto: 30 } });
+  s = { ...s, world: { ...s.world, clockOffset: 0, now: T('10:01') } };
+  expect(run(s, { type: 'changeSettings', from: 'frame', patch: { secondsPerPhoto: 5 } }).frame.settings.secondsPerPhoto).toBe(5);
+  expect(run(s, { type: 'changeSettings', from: 'portal', patch: { secondsPerPhoto: 60 } }).frame.settings.secondsPerPhoto).toBe(60);
 });

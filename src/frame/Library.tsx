@@ -23,7 +23,8 @@ export function Library({ onClose, onWatch, onPlaying }: Props) {
   const byPerson = (id: Id) => newestFirst(all.filter(m => m.personIds.includes(id)));
   const byAlbum = (id: Id) => { const ids = new Set(frame.albums.find(a => a.id === id)?.mediaIds); return newestFirst(all.filter(m => ids.has(m.id))); };
   const greetingOf = (m: Media) => frame.greetings.find(g => g.mediaId === m.id);
-  const people = [...frame.people].sort((a, b) => Number(!a.name) - Number(!b.name) || byPerson(b.id).length - byPerson(a.id).length);
+  const albums = frame.albums.filter(a => byAlbum(a.id).length > 0);
+  const people = frame.people.filter(p => byPerson(p.id).length > 0).sort((a, b) => Number(!a.name) - Number(!b.name) || byPerson(b.id).length - byPerson(a.id).length);
 
   const list = opened?.kind === 'person' ? byPerson(opened.id) : opened ? byAlbum(opened.id) : videos;
   const title = opened?.kind === 'person' ? frame.people.find(p => p.id === opened.id)?.name ?? t.common.whoIsIt
@@ -55,8 +56,8 @@ export function Library({ onClose, onWatch, onPlaying }: Props) {
       {!opened && tab === 'people' && (people.length
         ? <div className="people">{people.map(p => <button key={p.id} className="person" onClick={() => setOpened({ kind: 'person', id: p.id })}><Face person={p} />{p.name ?? t.common.whoIsIt} <small className="quiet">{t.library.count(byPerson(p.id).length)}</small></button>)}</div>
         : <div className="center"><p>{t.library.peopleHint}</p></div>)}
-      {!opened && tab === 'albums' && (frame.albums.length
-        ? <div className="grid">{frame.albums.map(a => { const items = byAlbum(a.id); return <button key={a.id} className="tile" onClick={() => setOpened({ kind: 'album', id: a.id })}>{items[0] && <MediaImage media={items[0]} />}<span className="tile-label">{a.name} <small>{t.library.count(items.length)}</small></span></button>; })}</div>
+      {!opened && tab === 'albums' && (albums.length
+        ? <div className="grid">{albums.map(a => { const items = byAlbum(a.id); return <button key={a.id} className="tile" onClick={() => setOpened({ kind: 'album', id: a.id })}>{items[0] && <MediaImage media={items[0]} />}<span className="tile-label">{a.name} <small>{t.library.count(items.length)}</small></span></button>; })}</div>
         : <div className="center"><p>{t.library.empty}</p></div>)}
       {!opened && tab === 'videos' && (videos.length ? <div className="grid">{videos.map(tile)}</div> : <div className="center"><p>{t.library.empty}</p></div>)}
 

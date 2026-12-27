@@ -29,6 +29,25 @@ describe('добавить фото', () => {
     panel.close();
   });
 
+  it('когда память заполнена, говорит, сколько поместилось', async () => {
+    const app = renderApp(<FrameApp />);
+    const panel = openDevice();
+    const real = Storage.prototype.setItem;
+    const limit = JSON.stringify(app.get()).length + 4_000;
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k, v) {
+      if (v.length > limit) throw new DOMException('', 'QuotaExceededError');
+      real.call(this, k, v);
+    });
+    try {
+      panel.send({ type: 'usb', demo: true });
+      await userEvent.click(await screen.findByRole('button', { name: /Скопировать все/ }));
+      const title = await screen.findByRole('heading', { name: /Место на рамке закончилось/ }, { timeout: 4000 });
+      const n = app.get().frame.media.length;
+      expect(n).toBeGreaterThan(0);
+      expect(title).toHaveTextContent(`Поместилось: ${n}`);
+    } finally { spy.mockRestore(); panel.close(); }
+  });
+
   it('можно скопировать одну папку', async () => {
     const app = renderApp(<FrameApp />);
     const panel = openDevice();

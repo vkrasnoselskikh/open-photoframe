@@ -72,7 +72,7 @@ export function Ask({ onClose, onWatch, onPlaying, llm }: Props) {
   };
 
   const save = () => {
-    dispatch({ type: 'saveAlbum', album: { id: `ask-${crypto.randomUUID()}`, name: naming!.trim() || asked!, mediaIds: found.map(m => m.id), origin: 'ask' } });
+    dispatch({ type: 'saveAlbum', album: { id: `ask-${crypto.randomUUID()}`, name: naming!.trim() || asked!, mediaIds: found.map(m => m.id), origin: 'ask', asked: asked! } });
     setNaming(null); setSaved(true);
   };
 

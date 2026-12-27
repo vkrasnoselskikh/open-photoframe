@@ -41,4 +41,11 @@ describe('importFiles', () => {
     const { media: [m] } = await importFiles([file('1.mp4', 'v', 'video/mp4')], base);
     expect(m.kind).toBe('video');
   });
+  it('файл, который не прочитался, пропускается, остальные копируются', async () => {
+    const bad = file('huge.mp4', 'x', 'video/mp4');
+    bad.file.arrayBuffer = async () => { throw new DOMException('', 'NotReadableError'); };
+    const r = await importFiles([file('1.jpg'), bad, file('2.jpg')], base);
+    expect(r).toMatchObject({ skipped: 1, full: false });
+    expect(r.media).toHaveLength(2);
+  });
 });

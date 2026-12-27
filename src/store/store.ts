@@ -6,7 +6,8 @@ const TICK_MS = 5_000;
 
 export interface Store {
   get(): AppState;
-  dispatch(a: Action): void;
+  /** false – фото не поместились в память и не добавлены. */
+  dispatch(a: Action): boolean;
   subscribe(f: () => void): () => void;
   close(): void;
 }
@@ -45,9 +46,14 @@ export function createStore(name: string): Store {
     get: () => state,
     dispatch(action) {
       const now = clock(action);
-      apply(action, now);
-      localStorage.setItem(name, JSON.stringify(state));
+      const before = state;
+      state = reducer({ ...state, world: { ...state.world, now } }, action);
+      let saved = true;
+      try { localStorage.setItem(name, JSON.stringify(state)); } catch { saved = false; }
+      if (!saved && action.type === 'addMedia' && action.media.length) { state = before; return false; }
+      listeners.forEach(f => f());
       channel.postMessage({ action, now });
+      return true;
     },
     subscribe(f) { listeners.add(f); return () => listeners.delete(f); },
     close() { clearInterval(timer); channel.close(); },

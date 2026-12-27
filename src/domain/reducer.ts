@@ -1,4 +1,5 @@
 import { demoPhotos } from '../demo/photos';
+import { inChosenFolders } from './selectors';
 import type { Action, Album, AppState, FrameSettings, FrameState, Media, PendingChange, PendingGreeting, Person } from './types';
 
 export const CODE_LIFETIME_MS = 10 * 60_000;
@@ -26,6 +27,11 @@ export function checkBindCode(s: AppState, code: string): 'ok' | 'wrong' | 'expi
 export const isBound = (s: AppState) => s.portal.account !== null && s.frame.boundTo === s.portal.account.id;
 
 function addMedia(frame: FrameState, incoming: Media[]): FrameState {
+  // То же фото принесли сами: выбор папок облака его больше не прячет.
+  const brought = new Map(incoming.filter(m => m.source !== 'drive').map(m => [m.hash, m.source]));
+  if (frame.media.some(m => m.source === 'drive' && brought.has(m.hash))) {
+    frame = { ...frame, media: frame.media.map(m => (m.source === 'drive' && brought.has(m.hash) ? { ...m, source: brought.get(m.hash)! } : m)) };
+  }
   const known = new Set(frame.media.map(m => m.hash));
   const fresh = incoming.filter(m => !known.has(m.hash) && known.add(m.hash));
   if (fresh.length === 0) return frame;
@@ -65,8 +71,7 @@ function sync(s: AppState): AppState {
   let frame = s.portal.pending.reduce(applySettings, s.frame);
   frame = s.portal.pendingGreetings.reduce(receiveGreeting, frame);
   if (frame.drive.connected) {
-    const { folders } = frame.settings;
-    frame = addMedia(frame, s.world.cloud.filter(m => folders.length === 0 || (m.folder && folders.includes(m.folder))));
+    frame = addMedia(frame, s.world.cloud.filter(m => inChosenFolders(frame, m)));
     frame = { ...frame, drive: { connected: true, lastSyncAt: s.world.now } };
   }
   return { ...s, frame, portal: { ...s.portal, pending: [], pendingGreetings: [] } };
@@ -92,7 +97,8 @@ export function reducer(s: AppState, a: Action): AppState {
     });
     case 'saveAlbum': return frame({ albums: [...s.frame.albums.filter(x => x.id !== a.album.id), a.album] });
     case 'changeSettings': {
-      const change = { patch: a.patch, at: s.world.now };
+      // Порядок правок – по настоящим часам: дату в панели отладки можно вернуть назад.
+      const change = { patch: a.patch, at: new Date(Date.parse(s.world.now) - s.world.clockOffset).toISOString() };
       if (a.from === 'frame') return { ...s, frame: applySettings(s.frame, change) };
       return sync({ ...s, portal: { ...s.portal, pending: [...s.portal.pending, change] } });
     }

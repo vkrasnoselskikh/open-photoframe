@@ -20,7 +20,9 @@ export interface Media {
 
 /** name === null – лицо найдено, но ещё не названо. */
 export interface Person { id: Id; name: string | null }
-export interface Album { id: Id; name: string; mediaIds: Id[]; origin: 'folder' | 'ask' }
+export interface Album { id: Id; name: string; mediaIds: Id[]; origin: 'folder' | 'ask';
+  /** Фраза, из которой собран альбом. */
+  asked?: string }
 /** showOn – день (YYYY-MM-DD), раньше которого поздравление скрыто. */
 export interface Greeting { id: Id; mediaId: Id; from: string; showOn: string | null; status: 'new' | 'later' | 'seen' }
 

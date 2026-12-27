@@ -6,10 +6,14 @@ export const newestFirst = (media: Media[]) => [...media].sort((a, b) => (b.take
 
 const isDue = (g: Greeting, now: string) => g.showOn === null || g.showOn <= day(now);
 
-/** Всё, кроме видео из поздравлений, чей день ещё не наступил. */
+/** Выбор папок в кабинете касается только фото из облака. */
+export const inChosenFolders = ({ settings: { folders } }: FrameState, m: Media) =>
+  m.source !== 'drive' || folders.length === 0 || (m.folder !== undefined && folders.includes(m.folder));
+
+/** Всё, кроме невыбранных папок и видео из поздравлений, чей день ещё не наступил. */
 export function visibleMedia(f: FrameState, now: string): Media[] {
   const hidden = new Set(f.greetings.filter(g => !isDue(g, now)).map(g => g.mediaId));
-  return f.media.filter(m => !hidden.has(m.id));
+  return f.media.filter(m => !hidden.has(m.id) && inChosenFolders(f, m));
 }
 
 export const visibleVideos = (f: FrameState, now: string) => newestFirst(visibleMedia(f, now).filter(m => m.kind === 'video'));
@@ -18,7 +22,7 @@ export const visibleGreeting = (f: FrameState, now: string): Greeting | null =>
   f.greetings.find(g => g.status === 'new' && isDue(g, now)) ?? null;
 
 export function showPlaylist(f: FrameState): Media[] {
-  const photos = newestFirst(f.media.filter(m => m.kind === 'photo'));
+  const photos = newestFirst(f.media.filter(m => m.kind === 'photo' && inChosenFolders(f, m)));
   const chosen = photos.filter(m => f.settings.personId && m.personIds.includes(f.settings.personId));
   return chosen.length ? chosen : photos;
 }

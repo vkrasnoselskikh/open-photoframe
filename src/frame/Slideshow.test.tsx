@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { demoPhotos } from '../demo/photos';
+import { demoPhotos, demoVideo } from '../demo/photos';
 import { renderApp } from '../test/render';
 import { FrameApp } from './FrameApp';
 
@@ -103,4 +103,32 @@ describe('ночь', () => {
     wait(61);
     expect(screen.queryByTestId('photo')).toBeNull();
   });
+});
+
+it('забытая пауза через минуту снимается', () => {
+  withPhotos();
+  tap();
+  fireEvent.click(screen.getByRole('button', { name: 'Пауза' }));
+  const first = shown();
+  wait(61);
+  wait(11);
+  expect(shown()).not.toBe(first);
+});
+
+it('ночь не прерывает поздравление, а утром видео не включается само', () => {
+  vi.setSystemTime(new Date('2026-05-10T22:59:50'));
+  const app = withPhotos();
+  act(() => app.dispatch({ type: 'changeSettings', from: 'frame', patch: { night: { on: true, from: '23:00', to: '07:00' } } }));
+  const media = demoVideo(NOW, 'newyear');
+  act(() => app.dispatch({ type: 'signIn', via: 'google' }));
+  act(() => app.dispatch({ type: 'sendGreeting', media, greeting: { id: 'g', mediaId: media.id, from: 'Аня', showOn: null, status: 'new' } }));
+  fireEvent.click(screen.getByRole('button', { name: 'Смотреть' }));
+  wait(15);
+  expect(screen.getByTestId('video')).toBeInTheDocument();
+  wait(30);
+  expect(screen.getByTestId('night')).toBeInTheDocument();
+  vi.setSystemTime(new Date('2026-05-11T07:01:00'));
+  wait(6);
+  expect(screen.queryByTestId('night')).toBeNull();
+  expect(screen.queryByTestId('video')).toBeNull();
 });

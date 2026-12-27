@@ -39,7 +39,9 @@ export function FrameApp() {
   }, []);
 
   const greeting = visibleGreeting(frame, now);
-  if (isNight(frame.settings.night, now) && screen === 'show' && !awake) {
+  const film = frame.media.find(m => m.id === video);
+  // Начатое поздравление досматривают и ночью; экран гаснет после него.
+  if (isNight(frame.settings.night, now) && screen === 'show' && !awake && !film) {
     return <div className="frame night" data-testid="night" onPointerDown={() => setAwake(true)} />;
   }
   const fresh = showPlaylist(frame);
@@ -48,7 +50,6 @@ export function FrameApp() {
   const whom = fresh[0]?.personIds.includes(personId ?? '') ? frame.people.find(p => p.id === personId)?.name ?? undefined : undefined;
   const chosen = album ? album.ids.flatMap(id => frame.media.find(m => m.id === id) ?? []) : [];
   const watch = (title: string, media: Media[]) => { setAlbum({ title, ids: media.map(m => m.id) }); setScreen('show'); };
-  const film = frame.media.find(m => m.id === video);
   const gear = <Gear onOpen={() => setScreen('settings')} />;
   return (
     <main className="frame">

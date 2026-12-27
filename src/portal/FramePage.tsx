@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { relativeDay, storage } from '../domain/selectors';
+import { inChosenFolders, relativeDay, storage } from '../domain/selectors';
 import type { FrameSettings } from '../domain/types';
 import { useApp, useDispatch } from '../store/store';
 import { t } from '../text/ru';
@@ -26,7 +26,7 @@ export function FramePage() {
       <div>
         <h1>{settings.name}</h1>
         <p className="line"><span className={online ? 'status on' : 'status'}>{online ? t.portal.online : t.portal.offline}</span>
-          <span>{t.portal.photos(frame.media.filter(m => m.kind === 'photo').length)}</span>
+          <span>{t.portal.photos(frame.media.filter(m => m.kind === 'photo' && inChosenFolders(frame, m)).length)}</span>
           <span className="muted">{frame.drive.lastSyncAt ? t.portal.updated(relativeDay(frame.drive.lastSyncAt, now)) : t.portal.neverUpdated}</span></p>
         <Waits field="name" />
       </div>
