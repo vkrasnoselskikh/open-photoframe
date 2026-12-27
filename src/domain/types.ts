@@ -78,7 +78,7 @@ export interface AppState { frame: FrameState; portal: PortalState; world: World
 
 export type Action =
   | { type: 'tick' }
-  | { type: 'reset' }
+  | { type: 'reset'; cloud?: Media[] }
   | { type: 'setWorld'; patch: Partial<Omit<World, 'now' | 'cloud'>> }
   | { type: 'setCapacity'; bytes: number }
   | { type: 'finishOnboarding' }

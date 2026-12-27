@@ -1,4 +1,5 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
+import { demoPhotos } from '../demo/photos';
 import { initialState, reducer } from '../domain/reducer';
 import type { Action, AppState } from '../domain/types';
 
@@ -8,6 +9,10 @@ export interface Store {
   get(): AppState;
   /** false – фото не поместились в память и не добавлены. */
   dispatch(a: Action): boolean;
+  /** Настоящая рамка, а не прототип с имитациями. */
+  kiosk: boolean;
+  /** Ждёт, пока запишется всё отправленное; отклоняется, если записать не удалось. */
+  saved(): Promise<void>;
   subscribe(f: () => void): () => void;
   close(): void;
 }
@@ -17,15 +22,19 @@ function load(key: string): AppState {
     const saved = localStorage.getItem(key);
     if (saved) return JSON.parse(saved) as AppState;
   } catch { /* испорченное сохранение: начинаем заново */ }
-  return initialState();
+  const now = new Date().toISOString();
+  return initialState(now, demoPhotos(now));
 }
 
 /**
  * Вкладки обмениваются действиями, а не состоянием; время действия рассылается вместе с ним,
  * поэтому результат во всех вкладках одинаковый.
  */
-export function createStore(name: string): Store {
-  let state = load(name);
+export interface Kiosk { initial: AppState; save(next: AppState): Promise<void> }
+
+export function createStore(name: string, kiosk?: Kiosk): Store {
+  let state = kiosk?.initial ?? load(name);
+  let writing: Promise<void> = Promise.resolve();
   const listeners = new Set<() => void>();
   const channel = new BroadcastChannel(name);
 
@@ -43,14 +52,23 @@ export function createStore(name: string): Store {
   const timer = setInterval(() => apply({ type: 'tick' }, clock({ type: 'tick' })), TICK_MS);
 
   return {
+    kiosk: kiosk !== undefined,
+    saved: () => writing,
     get: () => state,
     dispatch(action) {
       const now = clock(action);
       const before = state;
       state = reducer({ ...state, world: { ...state.world, now } }, action);
-      let saved = true;
-      try { localStorage.setItem(name, JSON.stringify(state)); } catch { saved = false; }
-      if (!saved && action.type === 'addMedia' && action.media.length) { state = before; return false; }
+      if (kiosk) {
+        const next = state;
+        // Записи идут по очереди; неудачная не мешает следующим.
+        writing = writing.catch(() => {}).then(() => kiosk.save(next));
+        writing.catch(() => {});
+      } else {
+        let saved = true;
+        try { localStorage.setItem(name, JSON.stringify(state)); } catch { saved = false; }
+        if (!saved && action.type === 'addMedia' && action.media.length) { state = before; return false; }
+      }
       listeners.forEach(f => f());
       channel.postMessage({ action, now });
       return true;

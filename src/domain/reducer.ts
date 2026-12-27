@@ -1,11 +1,10 @@
-import { demoPhotos } from '../demo/photos';
 import { inChosenFolders } from './selectors';
 import type { Action, Album, AppState, FrameSettings, FrameState, Media, PendingChange, PendingGreeting, Person } from './types';
 
 export const CODE_LIFETIME_MS = 10 * 60_000;
 const CAPACITY = 128e9;
 
-export function initialState(now: string = new Date().toISOString()): AppState {
+export function initialState(now: string = new Date().toISOString(), cloud: Media[] = []): AppState {
   return {
     frame: {
       onboarded: false, media: [], people: [], albums: [], greetings: [],
@@ -13,7 +12,7 @@ export function initialState(now: string = new Date().toISOString()): AppState {
       settingsChangedAt: {}, drive: { connected: false, lastSyncAt: null }, bindCode: null, boundTo: null, capacityBytes: CAPACITY,
     },
     portal: { account: null, pending: [], pendingGreetings: [] },
-    world: { now, clockOffset: 0, online: true, llm: 'fast', screen: 11, portrait: false, cloud: demoPhotos(now) },
+    world: { now, clockOffset: 0, online: true, llm: 'fast', screen: 11, portrait: false, cloud },
   };
 }
 
@@ -81,7 +80,7 @@ export function reducer(s: AppState, a: Action): AppState {
   const frame = (patch: Partial<FrameState>): AppState => ({ ...s, frame: { ...s.frame, ...patch } });
   switch (a.type) {
     case 'tick': return s;
-    case 'reset': return initialState(s.world.now);
+    case 'reset': return initialState(s.world.now, a.cloud);
     case 'setWorld': return sync({ ...s, world: { ...s.world, ...a.patch } });
     case 'setCapacity': return frame({ capacityBytes: a.bytes });
     case 'finishOnboarding': return frame({ onboarded: true });

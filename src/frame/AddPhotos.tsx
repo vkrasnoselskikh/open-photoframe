@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { demoUsb } from '../demo/photos';
 import { inChosenFolders } from '../domain/selectors';
 import { folderOf, importFiles, looksLikeMedia, pick, saveMedia, type ImportResult, type Picked } from '../services/importer';
-import { useApp, useDispatch } from '../store/store';
+import { useApp, useDispatch, useStore } from '../store/store';
 import { t } from '../text/ru';
 import { BindCode } from './BindCode';
 import { Icon, type IconName } from './icons';
@@ -92,7 +92,7 @@ function UsbCopy({ usb, onBusy, onBack, onDone }: { usb: Usb; onBusy: (b: Busy) 
   const now = useApp(s => s.world.now);
   const frame = useApp(s => s.frame);
   const media = frame.media.filter(m => inChosenFolders(frame, m));
-  const dispatch = useDispatch();
+  const store = useStore();
   const [progress, setProgress] = useState<[number, number] | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
 
@@ -112,13 +112,14 @@ function UsbCopy({ usb, onBusy, onBack, onDone }: { usb: Usb; onBusy: (b: Busy) 
         await new Promise(done => setTimeout(done, DEMO_COPY_MS / 10));
       }
       const fresh = all.filter(m => !known.has(m.hash));
-      r = { media: fresh, skipped: 0, duplicates: all.length - fresh.length, full: false };
+      const fits = await saveMedia(store, fresh);
+      r = { media: fresh.slice(0, fits), skipped: 0, duplicates: all.length - fresh.length, full: fits < fresh.length };
     } else {
       const files = only ? chosen(usb.files) : usb.files;
       setProgress([0, files.length]);
-      r = await importFiles(files, { source: 'usb', now, known, onProgress: (a, b) => setProgress([a, b]) });
+      r = await importFiles(files, { source: 'usb', now, known, save: m => saveMedia(store, m), onProgress: (a, b) => setProgress([a, b]) });
     }
-    setResult(saveMedia(dispatch, r));
+    setResult(r);
     onBusy(null);
   };
 

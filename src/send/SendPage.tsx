@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { inChosenFolders } from '../domain/selectors';
 import { importFiles, pick, saveMedia } from '../services/importer';
-import { useApp, useDispatch } from '../store/store';
+import { useApp, useStore } from '../store/store';
 import { t } from '../text/ru';
 import '../portal/portal.css';
 
@@ -11,14 +11,14 @@ export function SendPage({ decode }: { decode?: (f: File) => Promise<boolean> })
   const frame = useApp(s => s.frame);
   const media = frame.media.filter(m => inChosenFolders(frame, m));
   const now = useApp(s => s.world.now);
-  const dispatch = useDispatch();
+  const store = useStore();
   const [state, setState] = useState<{ sending: [number, number] } | { sent: number; skipped: number; duplicates: number; full: boolean } | null>(null);
 
   const send = async (list: Iterable<File>) => {
     const files = pick(list);
     if (!files.length) return;
     setState({ sending: [0, files.length] });
-    const r = saveMedia(dispatch, await importFiles(files, { source: 'phone', now, known: new Set(media.map(m => m.hash)), decode, onProgress: (a, b) => setState({ sending: [a, b] }) }));
+    const r = await importFiles(files, { save: m => saveMedia(store, m), source: 'phone', now, known: new Set(media.map(m => m.hash)), decode, onProgress: (a, b) => setState({ sending: [a, b] }) });
     setState({ sent: r.media.length, skipped: r.skipped, duplicates: r.duplicates, full: r.full });
   };
   const sending = state !== null && 'sending' in state;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { demoUsb, demoVideo, newDemoPhotos } from '../demo/photos';
+import { demoPhotos, demoUsb, demoVideo, newDemoPhotos } from '../demo/photos';
 import { day } from '../domain/dates';
 import type { LocalLlm, World } from '../domain/types';
 import { FolderButton } from '../frame/AddPhotos';
@@ -66,7 +66,7 @@ export function DebugPanel() {
         <label className="tick"><input type="checkbox" checked={world.portrait} onChange={e => set({ portrait: e.target.checked })} />{t.debug.rotate}</label>
         <label className="tick"><input type="checkbox" disabled={used === 0} checked={capacity !== NORMAL_CAPACITY} onChange={e => dispatch({ type: 'setCapacity', bytes: e.target.checked ? Math.round(used / FULL_RATIO) : NORMAL_CAPACITY })} />{t.debug.full}</label>
       </div>
-      <button onClick={() => { void clearBlobs(); dispatch({ type: 'reset' }); }}>{t.debug.reset}</button>
+      <button onClick={() => { void clearBlobs(); dispatch({ type: 'reset', cloud: demoPhotos(new Date().toISOString()) }); }}>{t.debug.reset}</button>
       <small>{t.debug.note}</small>
     </aside>
   );

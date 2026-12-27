@@ -11,6 +11,8 @@ export interface ImportOptions {
   known: Set<string>;
   decode?: (f: File) => Promise<boolean>;
   put?: (key: string, b: Blob) => Promise<void>;
+  /** Записывает готовую пачку в список фото и говорит, сколько поместилось. */
+  save?: (media: Media[]) => Promise<number>;
   onProgress?: (done: number, total: number) => void;
 }
 export interface ImportResult { media: Media[]; skipped: number; duplicates: number; full: boolean }
@@ -58,17 +60,27 @@ async function takenAt(f: File): Promise<string> {
 }
 
 /** Записывает фото в память рамки; если всё не помещается – сколько поместится. */
-export function saveMedia(dispatch: Store['dispatch'], result: ImportResult): ImportResult {
-  let { media } = result;
-  while (!dispatch({ type: 'addMedia', media }) && media.length) media = media.slice(0, Math.floor(media.length / 2));
-  return { ...result, media, full: result.full || media.length < result.media.length };
+export async function saveMedia(store: Store, media: Media[]): Promise<number> {
+  while (!store.dispatch({ type: 'addMedia', media }) && media.length) media = media.slice(0, Math.floor(media.length / 2));
+  try { await store.saved(); return media.length; } catch { return 0; }
 }
+
+/** Пачками, чтобы обрыв питания не отменил всё копирование. */
+const BATCH = 20;
 
 export async function importFiles(files: Picked[], o: ImportOptions): Promise<ImportResult> {
   const { decode = canShow, put = putBlob } = o;
   const queue = files.filter(p => !isHidden(p.file));
   const known = new Set(o.known);
   const result: ImportResult = { media: [], skipped: 0, duplicates: 0, full: false };
+
+  let batch: Media[] = [];
+  const flush = async () => {
+    const fits = o.save && batch.length ? await o.save(batch) : batch.length;
+    result.media.push(...batch.slice(0, fits));
+    if (fits < batch.length) result.full = true;
+    batch = [];
+  };
 
   for (const [i, picked] of queue.entries()) {
     const f = picked.file;
@@ -86,11 +98,14 @@ export async function importFiles(files: Picked[], o: ImportOptions): Promise<Im
       continue;
     }
     known.add(hash);
-    result.media.push({
+    batch.push({
       id: `m-${hash.slice(0, 16)}`, kind: f.type.startsWith('video/') ? 'video' : 'photo', src: { type: 'blob', key: hash },
       takenAt: await takenAt(f), addedAt: o.now, topics: [], personIds: [], source: o.source, folder: folderOf(picked), hash, bytes: f.size,
     });
+    if (batch.length >= BATCH) await flush();
+    if (result.full) break;
   }
+  await flush();
   o.onProgress?.(queue.length, queue.length);
   return result;
 }
