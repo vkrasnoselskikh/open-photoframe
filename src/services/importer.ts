@@ -3,6 +3,8 @@ import { localIso } from '../domain/dates';
 import type { Id, Media } from '../domain/types';
 import { putBlob } from '../store/blobs';
 import type { Store } from '../store/store';
+import { createLocator, type Gps } from './locate';
+import type { FindPlace } from './places';
 
 export interface ImportOptions {
   source: Id;
@@ -11,6 +13,8 @@ export interface ImportOptions {
   known: Set<string>;
   decode?: (f: File) => Promise<boolean>;
   put?: (key: string, b: Blob) => Promise<void>;
+  gps?: Gps;
+  places?: () => Promise<FindPlace>;
   /** Записывает готовую пачку в список фото и говорит, сколько поместилось. */
   save?: (media: Media[]) => Promise<number>;
   onProgress?: (done: number, total: number) => void;
@@ -77,6 +81,7 @@ export async function importFiles(files: Picked[], o: ImportOptions): Promise<Im
   const { decode = canShow, put = putBlob } = o;
   const queue = files.filter(p => !isHidden(p.file));
   const known = new Set(o.known);
+  const locate = createLocator(o.gps, o.places);
   const result: ImportResult = { media: [], skipped: 0, duplicates: 0, full: false };
 
   /** Размер самого маленького файла, которому не хватило места. */
@@ -110,6 +115,7 @@ export async function importFiles(files: Picked[], o: ImportOptions): Promise<Im
     batch.push({
       id: `m-${hash.slice(0, 16)}`, kind: f.type.startsWith('video/') ? 'video' : 'photo', src: { type: 'blob', key: hash },
       takenAt: await takenAt(f), addedAt: o.now, topics: [], personIds: [], source: o.source, folder: folderOf(picked), hash, bytes: f.size,
+      ...(f.type.startsWith('image/') && await locate(f)),
     });
     if (batch.length >= BATCH) await flush();
     if (broken) break;

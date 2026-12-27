@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Face } from '../demo/Face';
 import { MediaImage } from '../demo/MediaImage';
-import { relativeDay } from '../domain/selectors';
+import { dateAndPlace } from '../domain/selectors';
 import type { Id, Media } from '../domain/types';
 import { useApp, useDispatch } from '../store/store';
 import { t } from '../text/ru';
@@ -34,7 +34,7 @@ export function Viewer({ media: given, startId, onClose, onPlaying }: Props) {
       {current.kind === 'video' ? <VideoView key={current.id} media={current} playing={playing} onEnd={() => setPlaying(false)} /> : <MediaImage key={current.id} media={current} fit="contain" />}
       <div className="viewer-bar top">
         <button onClick={onClose}><Icon name="close" />{t.viewer.close}</button>
-        <span>{[current.takenAt && relativeDay(current.takenAt, now), current.place].filter(Boolean).join(' · ')}</span>
+        <span>{dateAndPlace(current, now)}</span>
         <span className="grow" />
         {current.kind === 'photo' && <button onClick={() => setTagging(true)}><Icon name="person" />{t.viewer.tag}</button>}
         <button onClick={() => { setPlaying(false); setDeleting(true); }}><Icon name="trash" />{t.remove.yes}</button>

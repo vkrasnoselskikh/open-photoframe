@@ -17,7 +17,7 @@ export function applyFilter(media: Media[], albums: Album[], f: Filter): Media[]
   const base = media.filter(m => inPeriod(m, f) && (!f.personIds.length || f.personIds.some(id => m.personIds.includes(id))));
   const inAlbums = new Set(albums.filter(a => f.albumIds.includes(a.id)).flatMap(a => a.mediaIds));
   const subjects = [
-    f.places.length ? (m: Media) => !!m.place && f.places.includes(m.place) : null,
+    f.places.length ? (m: Media) => [m.place, m.country].some(p => p !== undefined && f.places.includes(p)) : null,
     f.topics.length ? (m: Media) => m.topics.some(t => f.topics.includes(t)) : null,
     f.albumIds.length ? (m: Media) => inAlbums.has(m.id) : null,
   ].filter(x => x !== null);

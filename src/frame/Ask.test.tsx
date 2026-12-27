@@ -1,7 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoPhotos } from '../demo/photos';
-import { openDevice } from '../services/device';
 import type { Llm } from '../services/types';
 import { renderApp } from '../test/render';
 import { Ask } from './Ask';
@@ -20,7 +19,7 @@ const setup = (o: { llm?: LocalLlm; online?: boolean; custom?: Llm } = {}) => {
   act(() => app.dispatch({ type: 'setWorld', patch: { llm: o.llm ?? 'fast', online: o.online ?? true } }));
   return { app, onWatch };
 };
-const ask = (q: string) => { fireEvent.change(screen.getByRole('textbox', { name: /напишите|услышала/ }), { target: { value: q } }); fireEvent.click(screen.getByRole('button', { name: 'Найти' })); };
+const ask = (q: string) => { fireEvent.change(screen.getByRole('textbox', { name: 'Что найти' }), { target: { value: q } }); fireEvent.click(screen.getByRole('button', { name: 'Найти' })); };
 const count = () => screen.getAllByTestId('tile').length;
 
 describe('подборка', () => {
@@ -95,14 +94,16 @@ describe('подборка', () => {
   });
 });
 
-it('голос: фраза появляется текстом и её можно поправить', async () => {
-  vi.useRealTimers();
-  setup({ llm: 'none' });
-  fireEvent.click(screen.getByRole('button', { name: 'Сказать' }));
-  expect(screen.getByText('Слушаю…')).toBeInTheDocument();
-  const panel = openDevice();
-  panel.send({ type: 'phrase', text: 'собери нашу свадьбу' });
-  expect(await screen.findByDisplayValue('собери нашу свадьбу')).toHaveAccessibleName('Я услышала так');
-  expect(count()).toBe(4);
-  panel.close();
+it('поиск только текстом: микрофона нет и в прототипе', () => {
+  setup();
+  expect(screen.getByRole('heading', { name: 'Найти фото' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Сказать/ })).toBeNull();
+});
+it('находит по стране, а не только по городу', () => {
+  const { app } = setup({ llm: 'none' });
+  act(() => app.dispatch({ type: 'addMedia', media: [{ ...demoPhotos(NOW)[0], id: 'k', hash: 'k', place: 'Кемер', country: 'Турция' }] }));
+  ask('как мы были в Турции');
+  expect(count()).toBe(1);
+  ask('Кемер');
+  expect(count()).toBe(1);
 });

@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { isNight, showPlaylist, visibleGreeting, visibleVideos } from '../domain/selectors';
 import { openDevice } from '../services/device';
 import type { Id, Media } from '../domain/types';
+import { locateOld } from '../services/locate';
 import { takeInbox } from '../kiosk/inbox';
 import { useUpdates } from '../kiosk/updates';
 import { useWakeLock } from '../kiosk/wakeLock';
-import { useApp, useDispatch, useKiosk } from '../store/store';
+import { useApp, useDispatch, useKiosk, useStore } from '../store/store';
 import { Ask } from './Ask';
 import { GreetingCard } from './Greeting';
 import { Decor } from './Decor';
@@ -55,6 +56,13 @@ export function FrameApp() {
     takeInbox().then(inbox => { if (inbox && !gone) { setUsb({ ...inbox, from: 'share' }); setAwake(true); setScreen('add'); } }, e => console.error(e));
     return () => { gone = true; };
   }, [kiosk]);
+  const store = useStore();
+  useEffect(() => {
+    if (!kiosk) return;
+    let gone = false;
+    locateOld(store, { stopped: () => gone }).catch(e => console.error(e));
+    return () => { gone = true; };
+  }, [kiosk, store]);
   useEffect(() => { if (notice === 'share') history.replaceState(null, '', location.pathname); }, [notice]);
   useWakeLock();
   useUpdates(screen === 'show' && album === null && video === null && busy === null);

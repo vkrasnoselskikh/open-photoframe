@@ -37,6 +37,15 @@ describe('показ', () => {
     act(() => app.dispatch({ type: 'changeSettings', from: 'frame', patch: { personId: 'misha' } }));
     expect(screen.getByText('Миша')).toBeInTheDocument();
   });
+  it('подпись: дата, город и страна; свою страну не пишем', () => {
+    const app = renderApp(<FrameApp />);
+    const [one] = demoPhotos(NOW);
+    act(() => app.dispatch({ type: 'addMedia', media: [{ ...one, id: 'k', hash: 'k', takenAt: '2024-07-03T10:00:00', place: 'Кемер', country: 'Турция' }] }));
+    expect(screen.getByText('3 июля 2024 · Кемер, Турция')).toBeInTheDocument();
+    act(() => app.dispatch({ type: 'deleteMedia', ids: ['k'] }));
+    act(() => app.dispatch({ type: 'addMedia', media: [{ ...one, id: 's', hash: 's', takenAt: '2024-07-03T10:00:00', place: 'Суздаль', country: 'Россия' }] }));
+    expect(screen.getByText('3 июля 2024 · Суздаль')).toBeInTheDocument();
+  });
   it('касание открывает кнопки, пауза останавливает', () => {
     withPhotos();
     expect(screen.queryByRole('button', { name: 'Пауза' })).toBeNull();

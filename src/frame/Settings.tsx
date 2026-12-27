@@ -107,7 +107,7 @@ export function Settings({ onClose, onWatch, onPlaying }: Props) {
       </Group>
       {!kiosk && <Group>
         {row('cloud', 'cloud')}
-        {row('smart', 'mic')}
+        {row('smart', 'search')}
       </Group>}
       <Group>
         {row('storage', 'storage', low ? t.settings.lowShort : kiosk && !disk ? undefined : t.settings.usedShort(used), low)}

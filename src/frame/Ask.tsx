@@ -5,7 +5,6 @@ import { applyFilter, suggestQueries } from '../domain/search';
 import { queryContext, visibleMedia } from '../domain/selectors';
 import type { Id, Media } from '../domain/types';
 import { demoLlm, LLM_TIMEOUT_MS } from '../services/model';
-import { demoSpeech } from '../services/speech';
 import type { Llm } from '../services/types';
 import { useApp, useDispatch, useKiosk } from '../store/store';
 import { t } from '../text/ru';
@@ -22,8 +21,6 @@ export function Ask({ onClose, onWatch, onPlaying, llm }: Props) {
   const kiosk = useKiosk();
   const dispatch = useDispatch();
   const [text, setText] = useState('');
-  const [heard, setHeard] = useState(false);
-  const [listening, setListening] = useState(false);
   const [asked, setAsked] = useState<string | null>(null);
   const [results, setFound] = useState<Media[]>([]);
   const [refining, setRefining] = useState(false);
@@ -31,8 +28,7 @@ export function Ask({ onClose, onWatch, onPlaying, llm }: Props) {
   const [naming, setNaming] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const request = useRef<AbortController | null>(null);
-  const mic = useRef<AbortController | null>(null);
-  useEffect(() => () => { request.current?.abort(); mic.current?.abort(); }, []);
+  useEffect(() => () => request.current?.abort(), []);
 
   const found = useMemo(() => { const ids = new Set(frame.media.map(m => m.id)); return results.filter(m => ids.has(m.id)); }, [results, frame.media]);
   const media = visibleMedia(frame, now).filter(m => m.kind === 'photo');
@@ -63,38 +59,19 @@ export function Ask({ onClose, onWatch, onPlaying, llm }: Props) {
     }
   };
 
-  const listen = async () => {
-    if (listening) { mic.current?.abort(); return; }
-    const mine = mic.current = new AbortController();
-    setListening(true);
-    try {
-      const phrase = await demoSpeech.listen(mine.signal);
-      setHeard(true);
-      void search(phrase);
-    } catch { /* человек передумал говорить */ } finally { setListening(false); }
-  };
-
   const save = () => {
     dispatch({ type: 'saveAlbum', album: { id: `ask-${crypto.randomUUID()}`, name: naming!.trim() || asked!, mediaIds: found.map(m => m.id), origin: 'ask', asked: asked! } });
     setNaming(null); setSaved(true);
   };
 
-  const hintButtons = <div className="row">{hints.map(h => <button key={h} data-testid="hint" onClick={() => { setHeard(false); void search(h); }}>{h}</button>)}</div>;
+  const hintButtons = <div className="row">{hints.map(h => <button key={h} data-testid="hint" onClick={() => void search(h)}>{h}</button>)}</div>;
 
   return (
     <section className="page">
-      <header className="page-head"><button aria-label={t.common.back} onClick={onClose}><Icon name="back" /></button><h1>{t.ask.title}</h1><span className="grow" />
-        {!kiosk && asked !== null && media.length > 0 && <button className={listening ? 'primary' : ''} onClick={listen}><Icon name="mic" />{listening ? t.ask.listening : t.ask.speak}</button>}
-      </header>
+      <header className="page-head"><button aria-label={t.common.back} onClick={onClose}><Icon name="back" /></button><h1>{t.ask.title}</h1></header>
       {media.length === 0 ? <div className="center"><p>{t.ask.noPhotos}</p></div> : <>
-        {!kiosk && asked === null && (
-          <div className="center">
-            <button className={`mic-button${listening ? ' on' : ''}`} aria-label={t.ask.speak} aria-pressed={listening} onClick={listen}><Icon name="mic" /></button>
-            {listening && <p role="status">{t.ask.listening}</p>}
-          </div>
-        )}
         <form className="ask-line" onSubmit={e => { e.preventDefault(); void search(text); }}>
-          <input aria-label={heard ? t.ask.heard : t.ask.type} placeholder={kiosk ? t.ask.typeOnly : t.ask.type} value={text} maxLength={200} onChange={e => setText(e.target.value)} />
+          <input aria-label={t.ask.what} placeholder={t.ask.example} value={text} maxLength={200} onChange={e => setText(e.target.value)} />
           <button type="submit" className="primary" disabled={!text.trim()}>{t.ask.find}</button>
         </form>
         {asked === null && hints.length > 0 && <div className="row"><span className="quiet">{t.ask.examples}</span>{hintButtons}</div>}

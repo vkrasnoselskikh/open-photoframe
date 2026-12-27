@@ -10,6 +10,9 @@ export interface Media {
   takenAt: string | null;
   addedAt: string;
   place?: string;
+  country?: string;
+  /** Координаты в файле уже искали. */
+  located?: true;
   topics: string[];
   personIds: Id[];
   source: Id;
@@ -86,6 +89,7 @@ export type Action =
   | { type: 'finishOnboarding' }
   | { type: 'addMedia'; media: Media[] }
   | { type: 'deleteMedia'; ids: Id[] }
+  | { type: 'locate'; found: Record<Id, Pick<Media, 'place' | 'country' | 'located'>> }
   | { type: 'addCloudMedia'; media: Media[] }
   | { type: 'namePerson'; id: Id; name: string }
   | { type: 'tagPerson'; mediaId: Id; personId: Id }

@@ -82,7 +82,7 @@ it('в просмотре после удаления открывается с�
 
 it('удалённое из найденного пропадает из результатов', () => {
   const { all } = start(3);
-  click('Попросить');
+  click('Найти');
   fireEvent.click(screen.getAllByTestId('hint')[0]);
   const found = screen.getAllByTestId('tile').length;
   tile(0);

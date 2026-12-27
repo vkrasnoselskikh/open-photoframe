@@ -44,10 +44,9 @@ test('1. без входа и интернета: флешка → показ �
   await app.frame.getByRole('tab', { name: 'Альбомы' }).click();
   await expect(app.frame.getByRole('button', { name: /Дача/ })).toBeVisible();
   await app.frame.getByRole('button', { name: 'Назад' }).click();
-  await controls(app, 'Попросить');
-  await app.frame.getByRole('button', { name: 'Сказать' }).click();
-  await app.panel.getByLabel('Сказать фразу').fill('собери нашу свадьбу');
-  await app.panel.getByRole('button', { name: 'Сказать', exact: true }).click();
+  await controls(app, 'Найти');
+  await app.frame.getByRole('textbox').fill('собери нашу свадьбу');
+  await app.frame.getByRole('button', { name: 'Найти' }).click();
   await expect(app.frame.getByText('Нашлось: 4 фото')).toBeVisible();
   await app.frame.getByRole('button', { name: 'Сохранить как альбом' }).click();
   await app.frame.getByRole('button', { name: 'Сохранить', exact: true }).click();
@@ -97,7 +96,7 @@ test('5. подборка сразу и уточнение потом: медл�
   await usb(app);
   await app.panel.getByLabel('Интернет рамки').uncheck();
   await app.panel.getByLabel('Модель на планшете').selectOption('slow');
-  await controls(app, 'Попросить');
+  await controls(app, 'Найти');
   const ask = async () => { await app.frame.getByRole('textbox').fill('собери нашу свадьбу'); await app.frame.getByRole('button', { name: 'Найти' }).click(); };
   await ask();
   await expect(app.frame.getByText('Нашлось: 4 фото')).toBeVisible();

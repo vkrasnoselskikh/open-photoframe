@@ -9,7 +9,7 @@ const gb = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(bytes < 1
 export const t = {
   common: { back: 'Назад', cancel: 'Отмена', save: 'Сохранить', done: 'Готово', close: 'Закрыть', demo: 'демо', soon: 'скоро', whoIsIt: 'Кто это?', person: 'человек' },
 
-  show: { prev: 'Назад', next: 'Вперёд', pause: 'Пауза', play: 'Продолжить', albums: 'Альбомы', ask: 'Попросить', add: 'Добавить', updated: (d: string) => `Обновлено ${d}` },
+  show: { prev: 'Назад', next: 'Вперёд', pause: 'Пауза', play: 'Продолжить', albums: 'Альбомы', ask: 'Найти', add: 'Добавить', updated: (d: string) => `Обновлено ${d}` },
 
   add: {
     title: 'Добавьте фото', usb: 'Флешка', usbHint: 'через переходник USB-C', phone: 'С телефона', phoneHint: 'iPhone и Android, без интернета',
@@ -49,7 +49,7 @@ export const t = {
   greeting: { title: (from: string) => `Вам поздравление от ${from}`, watch: 'Смотреть', later: 'Позже' },
 
   ask: {
-    title: 'Что показать?', speak: 'Сказать', listening: 'Слушаю…', type: 'Или напишите', typeOnly: 'Например, лето на даче', find: 'Найти', heard: 'Я услышала так', examples: 'Например',
+    title: 'Найти фото', what: 'Что найти', example: 'Например, лето в Турции', find: 'Найти', examples: 'Например',
     refining: 'Уточняю…', found: (n: number) => `Нашлось: ${n} фото`, nothing: 'Таких фото не нашлось', tryThese: 'Попробуйте так', thinking: 'Думаю…',
     show: 'Показать', saveAlbum: 'Сохранить как альбом', albumName: 'Название альбома', saved: 'Альбом сохранён', noPhotos: 'Сначала добавьте фото',
   },
@@ -84,8 +84,8 @@ export const t = {
   },
 
   debug: {
-    title: 'Панель отладки', internet: 'Интернет рамки', on: 'есть', off: 'нет', usbDemo: 'Вставить демо-флешку', usbOwn: 'Вставить свою папку', phrase: 'Сказать фразу', say: 'Сказать', micOn: 'Рамка слушает', micOff: 'Сначала нажмите микрофон на рамке',
+    title: 'Панель отладки', internet: 'Интернет рамки', on: 'есть', off: 'нет', usbDemo: 'Вставить демо-флешку', usbOwn: 'Вставить свою папку',
     fresh: 'Новые фото в Drive', freshHint: 'Drive ещё не подключён', bluetooth: 'Прислать по Bluetooth', greeting: 'Пришло поздравление', date: 'Сегодня', today: 'Вернуть сегодня', llm: 'Модель на планшете', llms: { fast: 'быстрая', slow: 'медленная', none: 'нет' },
-    screen: 'Экран', rotate: 'Повернуть', full: 'Память почти заполнена', reset: 'Сбросить к первому включению', frame: 'Рамка', portal: 'Кабинет', openSeparately: 'Открыть отдельно', note: 'Имитируются вход, Drive, передача, лица, речь и модель. Поиск, загрузка файлов и хранение настоящие.',
+    screen: 'Экран', rotate: 'Повернуть', full: 'Память почти заполнена', reset: 'Сбросить к первому включению', frame: 'Рамка', portal: 'Кабинет', openSeparately: 'Открыть отдельно', note: 'Имитируются вход, Drive, передача, лица и модель. Поиск, загрузка файлов и хранение настоящие.',
   },
 };

@@ -97,6 +97,7 @@ export function reducer(s: AppState, a: Action): AppState {
     case 'finishOnboarding': return frame({ onboarded: true });
     case 'addMedia': return { ...s, frame: addMedia(s.frame, a.media) };
     case 'deleteMedia': return { ...s, frame: deleteMedia(s.frame, new Set(a.ids)) };
+    case 'locate': return frame({ media: s.frame.media.map(m => (Object.hasOwn(a.found, m.id) ? { ...m, ...a.found[m.id] } : m)) });
     case 'addCloudMedia': return sync({ ...s, world: { ...s.world, cloud: [...s.world.cloud, ...a.media] } });
     case 'namePerson': {
       const person = { id: a.id, name: a.name.trim() ? a.name.trimStart() : null };

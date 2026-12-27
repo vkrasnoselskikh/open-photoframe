@@ -36,7 +36,7 @@ export function storage(f: FrameState) {
 export function queryContext(f: FrameState, now: string): QueryContext {
   const media = visibleMedia(f, now);
   const unique = (xs: string[]) => [...new Set(xs)];
-  return { people: f.people, places: unique(media.flatMap(m => m.place ?? [])), topics: unique(media.flatMap(m => m.topics)), albums: f.albums, now };
+  return { people: f.people, places: unique([...media.flatMap(m => m.place ?? []), ...media.flatMap(m => m.country ?? [])]), topics: unique(media.flatMap(m => m.topics)), albums: f.albums, now };
 }
 
 const MONTHS_OF = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
@@ -49,6 +49,14 @@ export function relativeDay(iso: string, now: string): string {
   const text = `${Number(d.slice(8))} ${MONTHS_OF[Number(d.slice(5, 7)) - 1]}`;
   return d.slice(0, 4) === today.slice(0, 4) ? text : `${text} ${d.slice(0, 4)}`;
 }
+
+const HOME_COUNTRY = 'Россия';
+
+/** «3 июля 2024 · Кемер, Турция». */
+export const dateAndPlace = (m: Media, now: string): string => [
+  m.takenAt && relativeDay(m.takenAt, now),
+  [m.place, m.country !== HOME_COUNTRY && m.country].filter(Boolean).join(', '),
+].filter(Boolean).join(' · ');
 
 export function isNight(night: { on: boolean; from: string; to: string }, now: string): boolean {
   if (!night.on || night.from === night.to) return false;

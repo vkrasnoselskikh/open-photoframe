@@ -3,9 +3,7 @@ import type { Picked } from './importer';
 /** События «железа», которые в прототипе посылает панель отладки. */
 export type DeviceEvent =
   | { type: 'usb'; demo: true }
-  | { type: 'usb'; demo?: false; files: Picked[] }
-  | { type: 'listening'; on: boolean }
-  | { type: 'phrase'; text: string };
+  | { type: 'usb'; demo?: false; files: Picked[] };
 
 export interface Device {
   send(e: DeviceEvent): void;

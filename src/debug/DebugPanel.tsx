@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { demoPhotos, demoUsb, demoVideo, newDemoPhotos } from '../demo/photos';
 import { day } from '../domain/dates';
 import type { LocalLlm, World } from '../domain/types';
@@ -18,13 +18,10 @@ export function DebugPanel() {
   const used = useApp(s => s.frame.media.reduce((n, m) => n + m.bytes, 0));
   const dispatch = useDispatch();
   const device = useRef<Device>(null);
-  const [listening, setListening] = useState(false);
-  const [phrase, setPhrase] = useState('собери нашу свадьбу');
   const set = (patch: Partial<Omit<World, 'now' | 'cloud'>>) => dispatch({ type: 'setWorld', patch });
 
   useEffect(() => {
     const d = device.current = openDevice();
-    d.on(e => { if (e.type === 'listening') setListening(e.on); });
     return d.close;
   }, []);
 
@@ -51,12 +48,6 @@ export function DebugPanel() {
         {!connected && <small>{t.debug.freshHint}</small>}
         <button onClick={greet}>{t.debug.greeting}</button>
       </div>
-
-      <form className="group" onSubmit={e => { e.preventDefault(); device.current?.send({ type: 'phrase', text: phrase }); }}>
-        <label>{t.debug.phrase}<input value={phrase} onChange={e => setPhrase(e.target.value)} /></label>
-        <button type="submit" disabled={!listening || !phrase.trim()}>{t.debug.say}</button>
-        <small>{listening ? t.debug.micOn : t.debug.micOff}</small>
-      </form>
 
       <div className="group">
         <label>{t.debug.date}<input type="date" value={day(world.now)} onChange={e => pickDate(e.target.value)} /></label>

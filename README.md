@@ -48,7 +48,7 @@ npm run dev
 | `/debug` | прототип: рамка, кабинет и панель отладки рядом |
 | `/debug/frame`, `/debug/portal`, `/debug/send` | его части по отдельности |
 
-В прототипе имитируются вход, Google Drive, Bluetooth, лица, речь и нейросеть. Его фото и настройки отделены от настоящей рамки.
+В прототипе имитируются вход, Google Drive, Bluetooth, лица и нейросеть. Его фото и настройки отделены от настоящей рамки.
 
 ```bash
 npm test                          # логика и экраны
@@ -66,4 +66,4 @@ npm run e2e                       # сборка и сквозные сцена�
 
 ## Лицензия
 
-Apache 2.0. Шрифт [Jost](https://github.com/indestructible-type/Jost) – SIL Open Font License 1.1.
+Apache 2.0. Шрифт [Jost](https://github.com/indestructible-type/Jost) – SIL Open Font License 1.1. Города: [GeoNames](https://www.geonames.org/), CC BY 4.0, и [Natural Earth](https://www.naturalearthdata.com/); список `public/places.txt` собирает `scripts/build-places.py`.

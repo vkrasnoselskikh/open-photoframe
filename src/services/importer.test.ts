@@ -67,3 +67,22 @@ describe('importFiles', () => {
     expect(r.media).toHaveLength(2);
   });
 });
+
+describe('где снято', () => {
+  it('место берётся по координатам из фото, а список мест читается один раз и только когда нужен', async () => {
+    let opened = 0;
+    const places = async () => { opened++; return (lat: number) => (lat > 50 ? { place: 'Суздаль', country: 'Россия' } : null); };
+    const gps = async (f: Blob) => ({ '1.jpg': [56.42, 40.45], '2.jpg': [0.5, 0.5] } as Record<string, [number, number]>)[(f as File).name] ?? null;
+    const none = await importFiles([file('3.jpg')], { ...base, gps, places });
+    expect(none.media[0]).toMatchObject({ located: true });
+    expect(opened).toBe(0);
+    const { media } = await importFiles([file('1.jpg'), file('2.jpg'), file('3.jpg')], { ...base, gps, places });
+    expect(media.map(m => [m.place, m.country])).toEqual([['Суздаль', 'Россия'], [undefined, undefined], [undefined, undefined]]);
+    expect(opened).toBe(1);
+  });
+  it('список мест не открылся – фото всё равно скопировано, а место рамка поищет позже', async () => {
+    const { media } = await importFiles([file('1.jpg')], { ...base, gps: async () => [56, 40], places: async () => { throw new Error('нет файла'); } });
+    expect(media).toHaveLength(1);
+    expect(media[0].located).toBeUndefined();
+  });
+});

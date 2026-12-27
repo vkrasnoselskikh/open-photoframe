@@ -48,6 +48,22 @@ const picture = (page: Page, color: string) => page.evaluate(async c => {
   const g = canvas.getContext('2d')!; g.fillStyle = c; g.fillRect(0, 0, 300, 500);
   return canvas.toDataURL('image/png').split(',')[1];
 }, color);
+/** Вставляет в JPEG координаты съёмки, как это делает камера телефона. */
+function withGps(jpeg: Buffer, lat: number, lon: number): Buffer {
+  const degrees = (v: number) => { const b = Buffer.alloc(24); [Math.floor(v), 1, Math.round((v % 1) * 6e5), 1e4, 0, 1].forEach((n, i) => b.writeUInt32BE(n, i * 4)); return b; };
+  const entry = (tag: number, type: number, count: number, value: number | string) => {
+    const b = Buffer.alloc(12); b.writeUInt16BE(tag, 0); b.writeUInt16BE(type, 2); b.writeUInt32BE(count, 4);
+    if (typeof value === 'string') b.write(value, 8); else b.writeUInt32BE(value, 8);
+    return b;
+  };
+  const count = (n: number) => { const b = Buffer.alloc(2); b.writeUInt16BE(n); return b; };
+  const end = Buffer.alloc(4);
+  const tiff = Buffer.concat([Buffer.from('MM\0*\0\0\0\b', 'latin1'), count(1), entry(0x8825, 4, 1, 26), end,
+    count(4), entry(1, 2, 2, lat < 0 ? 'S' : 'N'), entry(2, 5, 3, 80), entry(3, 2, 2, lon < 0 ? 'W' : 'E'), entry(4, 5, 3, 104), end, degrees(Math.abs(lat)), degrees(Math.abs(lon))]);
+  const body = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff]);
+  const head = Buffer.from([0xff, 0xe1, 0, 0]); head.writeUInt16BE(body.length + 2, 2);
+  return Buffer.concat([jpeg.subarray(0, 2), head, body, jpeg.subarray(2)]);
+}
 const ready = (page: Page) => page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 const addPhotos = async (page: Page, ...colors: string[]) => {
   const files = [];
@@ -228,7 +244,7 @@ for (const [name, width, height] of [['телефон', 360, 640], ['телеф�
     await addPhotos(page, ...Array.from({ length: 24 }, (_, i) => `hsl(${i * 15} 80% 50%)`));
     await page.getByTestId('show').click({ position: { x: 150, y: 100 } });
     expect(await broken()).toEqual([]);
-    const ask = await page.getByRole('button', { name: 'Попросить' }).boundingBox();
+    const ask = await page.getByRole('button', { name: 'Найти' }).boundingBox();
     expect(ask!.y + ask!.height).toBeLessThanOrEqual(height);
     await page.getByRole('button', { name: 'Альбомы' }).click();
     expect(await broken()).toEqual([]);
@@ -248,3 +264,20 @@ for (const [name, width, height] of [['телефон', 360, 640], ['телеф�
     expect(await broken()).toEqual([]);
   });
 }
+
+test('без сети рамка по координатам в фото подписывает город и находит его', async ({ page }) => {
+  await page.goto(site.url);
+  await ready(page);
+  await site.off();
+  const jpeg = Buffer.from(await page.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 200; c.getContext('2d')!.fillRect(0, 0, 200, 200); return c.toDataURL('image/jpeg').split(',')[1]; }), 'base64');
+  await page.locator('input[type=file][accept]').setInputFiles({ name: '1.jpg', mimeType: 'image/jpeg', buffer: withGps(jpeg, 36.6, 30.56) });
+  await page.getByRole('button', { name: 'Скопировать все' }).click();
+  await page.getByRole('button', { name: 'Смотреть' }).click();
+  await expect(page.getByText(/ · Кемер, Турция$/)).toBeVisible();
+  await page.getByTestId('show').click();
+  await page.getByRole('button', { name: 'Найти' }).click();
+  await page.getByRole('textbox').fill('Турция');
+  await page.getByRole('button', { name: 'Найти' }).click();
+  await expect(page.getByText('Нашлось: 1 фото')).toBeVisible();
+  await site.on();
+});

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { MediaImage } from '../demo/MediaImage';
-import { relativeDay } from '../domain/selectors';
+import { dateAndPlace, relativeDay } from '../domain/selectors';
 import type { Media } from '../domain/types';
-import { useApp, useKiosk } from '../store/store';
+import { useApp } from '../store/store';
 import { t } from '../text/ru';
 import { ConfirmDelete } from './ConfirmDelete';
 import { Icon } from './icons';
@@ -15,7 +15,6 @@ const HIDE_CONTROLS_MS = 15_000;
 const PAUSE_MS = 60_000;
 
 export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Media[]; title?: string; go: (s: Screen) => void; onLoop?: () => void; gear?: React.ReactNode }) {
-  const kiosk = useKiosk();
   const now = useApp(s => s.world.now);
   const seconds = useApp(s => s.frame.settings.secondsPerPhoto);
   const drive = useApp(s => s.frame.drive);
@@ -57,14 +56,10 @@ export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Med
     setCurrentId(rest[index % rest.length].id);
   };
 
-  // Число дня – крупно, как номер главы; «вчера» и «сегодня» остаются словами.
-  const when = current.takenAt ? relativeDay(current.takenAt, now) : '';
-  const [, date = '', rest = when] = /^(\d+) (.+)$/.exec(when) ?? [];
-
   const caption = (
     <div className="caption">
       {title && <span className="caption-title">{title}</span>}
-      <div className="caption-line">{date && <span className="numeral">{date} </span>}<span>{[rest, current.place].filter(Boolean).join(' · ')}</span></div>
+      <span>{dateAndPlace(current, now)}</span>
     </div>
   );
 
@@ -89,7 +84,7 @@ export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Med
             <span className="grow" />
             <button className="big" onClick={() => go('add')}><Icon name="plus" />{t.show.add}</button>
             <button className="big" onClick={() => go('library')}><Icon name="albums" />{t.show.albums}</button>
-            <button className="big primary" onClick={() => go('ask')}><Icon name={kiosk ? 'search' : 'mic'} />{t.show.ask}</button>
+            <button className="big primary" onClick={() => go('ask')}><Icon name="search" />{t.show.ask}</button>
           </div>
         </div>
       )}
