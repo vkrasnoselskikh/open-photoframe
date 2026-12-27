@@ -66,7 +66,7 @@ export function AddPhotos({ usb, onUsb, onBusy, onOpen, onClose, gear, onVideos,
       </header>
       <div className="ways">
         {ways.map(([id, icon, title, hint]) => (
-          <button key={id} className="way" disabled={id === 'airdrop'} onClick={() => { if (id === 'files') openPicker(files.current!, on => onBusy(on ? 'pick' : null)); else if (id !== 'airdrop') go(id); }}><Icon name={icon} />{title} <small>{hint}</small></button>
+          <button key={id} className="way" disabled={id === 'airdrop'} onClick={() => { if (id === 'files') openPicker(files.current!, on => onBusy(on ? 'pick' : null)); else if (id !== 'airdrop') go(id); }}><Icon name={icon} />{title} <small>{hint}</small><Icon name="next" /></button>
         ))}
       </div>
       {kiosk && <input ref={files} type="file" multiple hidden accept="image/*,video/*" onChange={e => { const picked = pick(e.target.files ?? []); e.target.value = ''; onBusy(null); if (picked.length) { onOpen(); onUsb({ files: picked, from: 'files' }); } }} />}
@@ -167,7 +167,7 @@ function UsbCopy({ usb, onBusy, onBack, onDone, decode, put }: Pick<Props, 'deco
       <section className="page"><div className="center" role="status">
         <h1>{t.add.copying}</h1>
         <div className="progress"><div style={{ width: `${total ? (done / total) * 100 : 0}%` }} /></div>
-        <p>{t.add.progress(done, total)}</p>{!byHand && <p className="quiet">{t.add.copyingHint}</p>}
+        <p className="numeral">{t.add.progress(done, total)}</p>{!byHand && <p className="quiet">{t.add.copyingHint}</p>}
       </div></section>
     );
   }

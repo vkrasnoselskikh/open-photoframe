@@ -57,10 +57,14 @@ export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Med
     setCurrentId(rest[index % rest.length].id);
   };
 
+  // Число дня – крупно, как номер главы; «вчера» и «сегодня» остаются словами.
+  const when = current.takenAt ? relativeDay(current.takenAt, now) : '';
+  const [, date = '', rest = when] = /^(\d+) (.+)$/.exec(when) ?? [];
+
   const caption = (
     <div className="caption">
       {title && <span className="caption-title">{title}</span>}
-      <span>{[current.takenAt && relativeDay(current.takenAt, now), current.place].filter(Boolean).join(' · ')}</span>
+      <div className="caption-line">{date && <span className="numeral">{date} </span>}<span>{[rest, current.place].filter(Boolean).join(' · ')}</span></div>
     </div>
   );
 

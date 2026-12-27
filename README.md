@@ -66,4 +66,4 @@ npm run e2e                       # сборка и сквозные сцена�
 
 ## Лицензия
 
-Apache 2.0
+Apache 2.0. Шрифт [Jost](https://github.com/indestructible-type/Jost) – SIL Open Font License 1.1.

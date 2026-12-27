@@ -8,6 +8,7 @@ import { useWakeLock } from '../kiosk/wakeLock';
 import { useApp, useDispatch, useKiosk } from '../store/store';
 import { Ask } from './Ask';
 import { GreetingCard } from './Greeting';
+import { Decor } from './Decor';
 import { Icon } from './icons';
 import { Library } from './Library';
 import { VideoScreen } from './VideoView';
@@ -16,6 +17,7 @@ import { Settings } from './Settings';
 import { Slideshow, type Screen } from './Slideshow';
 import { useIdle } from './useIdle';
 import { t } from '../text/ru';
+import '@fontsource-variable/jost';
 import './frame.css';
 
 const IDLE_MS = 60_000;
@@ -72,6 +74,7 @@ export function FrameApp() {
   const gear = <button className="round" aria-label={t.settings.gear} onClick={() => setScreen('settings')}><Icon name="gear" /></button>;
   return (
     <main className="frame">
+      {(screen !== 'show' || empty) && <Decor screen={screen} />}
       {screen === 'show' && !empty && (chosen.length
         ? <Slideshow key={album!.title} title={album!.title} playlist={chosen} go={setScreen} gear={gear} onLoop={() => setAlbum(null)} />
         : <Slideshow key="fresh" title={whom} playlist={fresh} go={setScreen} gear={gear} />)}

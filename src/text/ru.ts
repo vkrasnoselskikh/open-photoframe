@@ -18,7 +18,7 @@ export const t = {
     usbFound: (n: number) => `На флешке ${n} фото`, usbFoundFiles: (n: number) => `На флешке ${n} ${plural(n, 'файл', 'файла', 'файлов')}`,
     usbEmpty: 'На флешке нет фото и видео', copyAll: 'Скопировать все', orFolder: 'Или только одну папку',
     copying: 'Копирую фото', copyingHint: 'Не вынимайте флешку', progress: (a: number, b: number) => `${a} из ${b}`,
-    doneTitle: (n: number) => `Готово: ${n} новых фото`, nothingNew: 'Готово, новых фото нет', duplicates: (n: number) => `Уже были на рамке: ${n}`,
+    doneTitle: (n: number) => `Готово: ${n} ${plural(n, 'новое', 'новых', 'новых')} фото`, nothingNew: 'Готово, новых фото нет', duplicates: (n: number) => `Уже были на рамке: ${n}`,
     skipped: (n: number) => `Пропущено: ${n}. Рамка не смогла их открыть`,
     full: (n: number) => `Место на рамке закончилось. Поместилось: ${n}`, watch: 'Смотреть',
     phoneTitle: 'Отправьте фото с телефона', phoneSteps: ['Наведите камеру телефона на квадрат', 'Подключитесь к Wi‑Fi рамки', 'Выберите фото'],
