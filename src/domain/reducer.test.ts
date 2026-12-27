@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import { checkBindCode, initialState, reducer } from './reducer';
+import type { Action, AppState, Media } from './types';
+
+const T = (hhmm: string) => `2026-05-10T${hhmm}:00.000Z`;
+const photo = (id: string, extra: Partial<Media> = {}): Media => ({
+  id, kind: 'photo', src: { type: 'demo', art: id }, takenAt: T('08:00'), addedAt: T('09:00'),
+  topics: [], personIds: [], source: 'drive', hash: `h-${id}`, bytes: 1, ...extra,
+});
+const start = (): AppState => {
+  const s = initialState(T('10:00'));
+  return { ...s, world: { ...s.world, cloud: [] } };
+};
+const run = (s: AppState, ...actions: Action[]) => actions.reduce((acc, a) => reducer(acc, a), s);
+const at = (s: AppState, hhmm: string): AppState => ({ ...s, world: { ...s.world, now: T(hhmm) } });
+const bound = () => run(start(), { type: 'signIn', via: 'google' }, { type: 'newBindCode', code: '482913' }, { type: 'bind', code: '482913' });
+
+describe('медиатека', () => {
+  it('одинаковые файлы дают одну запись', () => {
+    const s = run(start(), { type: 'addMedia', media: [photo('a'), photo('b', { hash: 'h-a' })] }, { type: 'addMedia', media: [photo('c', { hash: 'h-a' })] });
+    expect(s.frame.media.map(m => m.id)).toEqual(['a']);
+  });
+  it('новые лица появляются без имени', () => {
+    const s = run(start(), { type: 'addMedia', media: [photo('a', { personIds: ['misha'] })] });
+    expect(s.frame.people).toEqual([{ id: 'misha', name: null }]);
+  });
+  it('из папок получаются альбомы, повторная загрузка их дополняет', () => {
+    const s = run(start(), { type: 'addMedia', media: [photo('a', { folder: 'Дача' })] }, { type: 'addMedia', media: [photo('b', { folder: 'Дача' })] });
+    expect(s.frame.albums).toMatchObject([{ name: 'Дача', mediaIds: ['a', 'b'], origin: 'folder' }]);
+  });
+  it('добавленные фото заканчивают первое включение', () => {
+    expect(run(start(), { type: 'addMedia', media: [photo('a')] }).frame.onboarded).toBe(true);
+  });
+});
+
+describe('настройки из двух мест', () => {
+  it('в сети изменение из кабинета применяется сразу', () => {
+    const s = run(bound(), { type: 'changeSettings', from: 'portal', patch: { secondsPerPhoto: 30 } });
+    expect(s.frame.settings.secondsPerPhoto).toBe(30);
+    expect(s.portal.pending).toEqual([]);
+  });
+  it('без сети изменение ждёт и применяется, когда сеть появилась', () => {
+    let s = run(bound(), { type: 'setWorld', patch: { online: false } }, { type: 'changeSettings', from: 'portal', patch: { secondsPerPhoto: 30 } });
+    expect(s.frame.settings.secondsPerPhoto).not.toBe(30);
+    expect(s.portal.pending).toHaveLength(1);
+    s = run(s, { type: 'setWorld', patch: { online: true } });
+    expect(s.frame.settings.secondsPerPhoto).toBe(30);
+    expect(s.portal.pending).toEqual([]);
+  });
+  it('побеждает более позднее изменение того же поля', () => {
+    let s = run(bound(), { type: 'setWorld', patch: { online: false } }, { type: 'changeSettings', from: 'portal', patch: { personId: 'misha' } });
+    s = run(at(s, '10:05'), { type: 'changeSettings', from: 'frame', patch: { personId: 'anya' } }, { type: 'setWorld', patch: { online: true } });
+    expect(s.frame.settings.personId).toBe('anya');
+  });
+  it('изменения разных полей не мешают друг другу', () => {
+    let s = run(bound(), { type: 'setWorld', patch: { online: false } }, { type: 'changeSettings', from: 'portal', patch: { personId: 'misha' } });
+    s = run(at(s, '10:05'), { type: 'changeSettings', from: 'frame', patch: { secondsPerPhoto: 5 } }, { type: 'setWorld', patch: { online: true } });
+    expect(s.frame.settings).toMatchObject({ personId: 'misha', secondsPerPhoto: 5 });
+  });
+});
+
+describe('привязка', () => {
+  const ready = () => run(start(), { type: 'signIn', via: 'google' }, { type: 'newBindCode', code: '482913' });
+  it('верный код привязывает рамку к аккаунту', () => {
+    const s = run(ready(), { type: 'bind', code: '482913' });
+    expect(s.frame.boundTo).toBe(s.portal.account!.id);
+    expect(s.frame.bindCode).toBeNull();
+  });
+  it('неверный код ничего не меняет', () => {
+    const s = ready();
+    expect(checkBindCode(s, '111111')).toBe('wrong');
+    expect(run(s, { type: 'bind', code: '111111' })).toBe(s);
+  });
+  it('код живёт 10 минут', () => {
+    expect(checkBindCode(at(ready(), '10:09'), '482913')).toBe('ok');
+    const late = at(ready(), '10:10');
+    expect(checkBindCode(late, '482913')).toBe('expired');
+    expect(run(late, { type: 'bind', code: '482913' })).toBe(late);
+  });
+  it('отвязка оставляет фото, но отключает облако дарителя', () => {
+    const s = run(bound(), { type: 'addMedia', media: [photo('a')] }, { type: 'connectDrive' }, { type: 'unbind' });
+    expect(s.frame.media).toHaveLength(1);
+    expect(s.frame.boundTo).toBeNull();
+    expect(s.frame.drive.connected).toBe(false);
+  });
+});
+
+describe('облако', () => {
+  it('подключённый Drive отдаёт фото, удаление в облаке их не удаляет', () => {
+    let s = run(bound(), { type: 'addCloudMedia', media: [photo('a')] }, { type: 'connectDrive' });
+    expect(s.frame.media).toHaveLength(1);
+    s = run({ ...s, world: { ...s.world, cloud: [] } }, { type: 'sync' });
+    expect(s.frame.media).toHaveLength(1);
+  });
+  it('без сети новые фото ждут', () => {
+    let s = run(bound(), { type: 'connectDrive' }, { type: 'setWorld', patch: { online: false } }, { type: 'addCloudMedia', media: [photo('a')] });
+    expect(s.frame.media).toHaveLength(0);
+    s = run(s, { type: 'setWorld', patch: { online: true } });
+    expect(s.frame.media).toHaveLength(1);
+  });
+  it('берёт только выбранные папки', () => {
+    const s = run(bound(), { type: 'changeSettings', from: 'portal', patch: { folders: ['Дача'] } },
+      { type: 'addCloudMedia', media: [photo('a', { folder: 'Дача' }), photo('b', { folder: 'Работа' })] }, { type: 'connectDrive' });
+    expect(s.frame.media.map(m => m.id)).toEqual(['a']);
+  });
+  it('поздравление, отправленное без сети, приходит позже', () => {
+    const greeting = { id: 'g', mediaId: 'v', from: 'Аня', showOn: null, status: 'new' as const };
+    let s = run(bound(), { type: 'setWorld', patch: { online: false } }, { type: 'sendGreeting', greeting, media: photo('v', { kind: 'video' }) });
+    expect(s.frame.greetings).toEqual([]);
+    s = run(s, { type: 'setWorld', patch: { online: true } });
+    expect(s.frame.greetings).toEqual([greeting]);
+    expect(s.frame.media.map(m => m.id)).toEqual(['v']);
+    expect(s.portal.pendingGreetings).toEqual([]);
+  });
+});

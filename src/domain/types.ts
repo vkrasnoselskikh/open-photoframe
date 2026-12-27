@@ -1,0 +1,96 @@
+export type Id = string;
+
+/** Насколько мощная рамка: от этого зависит, какая модель на ней работает. */
+export type Hardware = 'powerful' | 'weak' | 'none';
+
+export interface Media {
+  id: Id;
+  kind: 'photo' | 'video';
+  src: { type: 'demo'; art: string } | { type: 'blob'; key: string };
+  takenAt: string | null;
+  addedAt: string;
+  place?: string;
+  topics: string[];
+  personIds: Id[];
+  source: Id;
+  folder?: string;
+  hash: string;
+  bytes: number;
+}
+
+/** name === null – лицо найдено, но ещё не названо. */
+export interface Person { id: Id; name: string | null }
+export interface Album { id: Id; name: string; mediaIds: Id[]; origin: 'folder' | 'ask' }
+/** showOn – день (YYYY-MM-DD), раньше которого поздравление скрыто. */
+export interface Greeting { id: Id; mediaId: Id; from: string; showOn: string | null; status: 'new' | 'later' | 'seen' }
+
+export interface FrameSettings {
+  name: string;
+  personId: Id | null;
+  /** Пустой список – все папки. */
+  folders: string[];
+  secondsPerPhoto: number;
+  night: { on: boolean; from: string; to: string };
+  pin: string | null;
+}
+
+/** Всё, что рамка хранит у себя. */
+export interface FrameState {
+  onboarded: boolean;
+  media: Media[];
+  people: Person[];
+  albums: Album[];
+  greetings: Greeting[];
+  settings: FrameSettings;
+  settingsChangedAt: Partial<Record<keyof FrameSettings, string>>;
+  drive: { connected: boolean; lastSyncAt: string | null };
+  bindCode: { code: string; expiresAt: string } | null;
+  boundTo: Id | null;
+  capacityBytes: number;
+}
+
+export type Provider = 'google' | 'facebook';
+export interface PendingChange { patch: Partial<FrameSettings>; at: string }
+export interface PendingGreeting { greeting: Greeting; media: Media }
+
+export interface PortalState {
+  account: { id: Id; name: string; via: Provider } | null;
+  /** Ждут, пока рамка появится в сети. */
+  pending: PendingChange[];
+  pendingGreetings: PendingGreeting[];
+}
+
+/** Имитируемое окружение. */
+export interface World {
+  now: string;
+  /** Сдвиг «сегодня» относительно настоящих часов, мс. */
+  clockOffset: number;
+  online: boolean;
+  hardware: Hardware;
+  screen: 7 | 10 | 15;
+  cloud: Media[];
+}
+
+export interface AppState { frame: FrameState; portal: PortalState; world: World }
+
+export type Action =
+  | { type: 'tick' }
+  | { type: 'reset' }
+  | { type: 'setWorld'; patch: Partial<Omit<World, 'now' | 'cloud'>> }
+  | { type: 'setCapacity'; bytes: number }
+  | { type: 'finishOnboarding' }
+  | { type: 'addMedia'; media: Media[] }
+  | { type: 'addCloudMedia'; media: Media[] }
+  | { type: 'namePerson'; id: Id; name: string }
+  | { type: 'tagPerson'; mediaId: Id; personId: Id }
+  | { type: 'saveAlbum'; album: Album }
+  | { type: 'changeSettings'; from: 'frame' | 'portal'; patch: Partial<FrameSettings> }
+  | { type: 'newBindCode'; code: string }
+  | { type: 'bind'; code: string }
+  | { type: 'unbind' }
+  | { type: 'signIn'; via: Provider }
+  | { type: 'signOut' }
+  | { type: 'connectDrive' }
+  | { type: 'sync' }
+  | { type: 'sendGreeting'; greeting: Greeting; media: Media }
+  | { type: 'setGreeting'; id: Id; status: Greeting['status'] };

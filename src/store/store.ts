@@ -1,0 +1,71 @@
+import { createContext, useContext, useSyncExternalStore } from 'react';
+import { initialState, reducer } from '../domain/reducer';
+import type { Action, AppState } from '../domain/types';
+
+const TICK_MS = 5_000;
+
+export interface Store {
+  get(): AppState;
+  dispatch(a: Action): void;
+  subscribe(f: () => void): () => void;
+  close(): void;
+}
+
+function load(key: string): AppState {
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved) return JSON.parse(saved) as AppState;
+  } catch { /* испорченное сохранение: начинаем заново */ }
+  return initialState();
+}
+
+/**
+ * Вкладки обмениваются действиями, а не состоянием; время действия рассылается вместе с ним,
+ * поэтому результат во всех вкладках одинаковый.
+ */
+export function createStore(name: string): Store {
+  let state = load(name);
+  const listeners = new Set<() => void>();
+  const channel = new BroadcastChannel(name);
+
+  const apply = (action: Action, now: string) => {
+    state = reducer({ ...state, world: { ...state.world, now } }, action);
+    listeners.forEach(f => f());
+  };
+  const clock = (action: Action) => {
+    const offset = action.type === 'reset' ? 0
+      : action.type === 'setWorld' ? action.patch.clockOffset ?? state.world.clockOffset : state.world.clockOffset;
+    return new Date(Date.now() + offset).toISOString();
+  };
+
+  channel.onmessage = (e: MessageEvent<{ action: Action; now: string }>) => apply(e.data.action, e.data.now);
+  const timer = setInterval(() => apply({ type: 'tick' }, clock({ type: 'tick' })), TICK_MS);
+
+  return {
+    get: () => state,
+    dispatch(action) {
+      const now = clock(action);
+      apply(action, now);
+      localStorage.setItem(name, JSON.stringify(state));
+      channel.postMessage({ action, now });
+    },
+    subscribe(f) { listeners.add(f); return () => listeners.delete(f); },
+    close() { clearInterval(timer); channel.close(); },
+  };
+}
+
+export const StoreContext = createContext<Store | null>(null);
+
+export function useStore(): Store {
+  const store = useContext(StoreContext);
+  if (!store) throw new Error('StoreContext не задан');
+  return store;
+}
+
+/** Селектор должен возвращать часть состояния, а не новый объект. */
+export function useApp<T>(select: (s: AppState) => T): T {
+  const store = useStore();
+  return useSyncExternalStore(store.subscribe, () => select(store.get()));
+}
+
+export const useDispatch = () => useStore().dispatch;

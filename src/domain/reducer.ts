@@ -1,0 +1,114 @@
+import type { Action, Album, AppState, FrameSettings, FrameState, Media, PendingChange, PendingGreeting, Person } from './types';
+
+export const CODE_LIFETIME_MS = 10 * 60_000;
+const TERABYTE = 1e12;
+
+export function initialState(now: string = new Date().toISOString()): AppState {
+  return {
+    frame: {
+      onboarded: false, media: [], people: [], albums: [], greetings: [],
+      settings: { name: 'Фоторамка', personId: null, folders: [], secondsPerPhoto: 10, night: { on: false, from: '23:00', to: '07:00' }, pin: null },
+      settingsChangedAt: {}, drive: { connected: false, lastSyncAt: null }, bindCode: null, boundTo: null, capacityBytes: TERABYTE,
+    },
+    portal: { account: null, pending: [], pendingGreetings: [] },
+    world: { now, clockOffset: 0, online: true, hardware: 'powerful', screen: 10, cloud: [] },
+  };
+}
+
+export function checkBindCode(s: AppState, code: string): 'ok' | 'wrong' | 'expired' {
+  const current = s.frame.bindCode;
+  if (!current || current.code !== code) return 'wrong';
+  return Date.parse(s.world.now) < Date.parse(current.expiresAt) ? 'ok' : 'expired';
+}
+
+/** Рамка привязана именно к тому аккаунту, который сейчас открыт в кабинете. */
+export const isBound = (s: AppState) => s.portal.account !== null && s.frame.boundTo === s.portal.account.id;
+
+function addMedia(frame: FrameState, incoming: Media[]): FrameState {
+  const known = new Set(frame.media.map(m => m.hash));
+  const fresh = incoming.filter(m => !known.has(m.hash) && known.add(m.hash));
+  if (fresh.length === 0) return frame;
+
+  const people: Person[] = [...frame.people];
+  const albums: Album[] = frame.albums.map(a => ({ ...a }));
+  for (const m of fresh) {
+    for (const id of m.personIds) if (!people.some(p => p.id === id)) people.push({ id, name: null });
+    if (!m.folder) continue;
+    const album = albums.find(a => a.origin === 'folder' && a.name === m.folder);
+    if (album) album.mediaIds = [...album.mediaIds, m.id];
+    else albums.push({ id: `folder:${m.folder}`, name: m.folder, mediaIds: [m.id], origin: 'folder' });
+  }
+  return { ...frame, onboarded: true, media: [...frame.media, ...fresh], people, albums };
+}
+
+/** Поле меняется, только если на рамке его не трогали позже. */
+function applySettings(frame: FrameState, { patch, at }: PendingChange): FrameState {
+  const keys = (Object.keys(patch) as (keyof FrameSettings)[]).filter(k => (frame.settingsChangedAt[k] ?? '') <= at);
+  if (keys.length === 0) return frame;
+  return {
+    ...frame,
+    settings: { ...frame.settings, ...Object.fromEntries(keys.map(k => [k, patch[k]])) },
+    settingsChangedAt: { ...frame.settingsChangedAt, ...Object.fromEntries(keys.map(k => [k, at])) },
+  };
+}
+
+function receiveGreeting(frame: FrameState, { greeting, media }: PendingGreeting): FrameState {
+  const next = addMedia(frame, [media]);
+  // То же видео могли прислать раньше: тогда поздравление ссылается на уже сохранённое.
+  const stored = next.media.find(m => m.hash === media.hash)!;
+  return { ...next, greetings: [...next.greetings, { ...greeting, mediaId: stored.id }] };
+}
+
+function sync(s: AppState): AppState {
+  if (!s.world.online) return s;
+  let frame = s.portal.pending.reduce(applySettings, s.frame);
+  frame = s.portal.pendingGreetings.reduce(receiveGreeting, frame);
+  if (frame.drive.connected) {
+    const { folders } = frame.settings;
+    frame = addMedia(frame, s.world.cloud.filter(m => folders.length === 0 || (m.folder && folders.includes(m.folder))));
+    frame = { ...frame, drive: { connected: true, lastSyncAt: s.world.now } };
+  }
+  return { ...s, frame, portal: { ...s.portal, pending: [], pendingGreetings: [] } };
+}
+
+export function reducer(s: AppState, a: Action): AppState {
+  const frame = (patch: Partial<FrameState>): AppState => ({ ...s, frame: { ...s.frame, ...patch } });
+  switch (a.type) {
+    case 'tick': return s;
+    case 'reset': return initialState(s.world.now);
+    case 'setWorld': return sync({ ...s, world: { ...s.world, ...a.patch } });
+    case 'setCapacity': return frame({ capacityBytes: a.bytes });
+    case 'finishOnboarding': return frame({ onboarded: true });
+    case 'addMedia': return { ...s, frame: addMedia(s.frame, a.media) };
+    case 'addCloudMedia': return sync({ ...s, world: { ...s.world, cloud: [...s.world.cloud, ...a.media] } });
+    case 'namePerson': return frame({ people: s.frame.people.map(p => (p.id === a.id ? { ...p, name: a.name.trim() || null } : p)) });
+    case 'tagPerson': return frame({
+      media: s.frame.media.map(m => (m.id === a.mediaId && !m.personIds.includes(a.personId) ? { ...m, personIds: [...m.personIds, a.personId] } : m)),
+    });
+    case 'saveAlbum': return frame({ albums: [...s.frame.albums.filter(x => x.id !== a.album.id), a.album] });
+    case 'changeSettings': {
+      const change = { patch: a.patch, at: s.world.now };
+      if (a.from === 'frame') return { ...s, frame: applySettings(s.frame, change) };
+      return sync({ ...s, portal: { ...s.portal, pending: [...s.portal.pending, change] } });
+    }
+    case 'newBindCode': return frame({
+      bindCode: { code: a.code, expiresAt: new Date(Date.parse(s.world.now) + CODE_LIFETIME_MS).toISOString() },
+    });
+    case 'bind':
+      if (!s.portal.account || !s.world.online || checkBindCode(s, a.code) !== 'ok') return s;
+      return frame({ boundTo: s.portal.account.id, bindCode: null });
+    case 'unbind': return {
+      ...s,
+      frame: { ...s.frame, boundTo: null, drive: { ...s.frame.drive, connected: false } },
+      portal: { ...s.portal, pending: [], pendingGreetings: [] },
+    };
+    case 'signIn': return { ...s, portal: { ...s.portal, account: { id: `demo-${a.via}`, name: 'Аня', via: a.via } } };
+    case 'signOut': return { ...s, portal: { ...s.portal, account: null } };
+    case 'connectDrive': return sync(frame({ drive: { ...s.frame.drive, connected: true } }));
+    case 'sync': return sync(s);
+    case 'sendGreeting': return sync({
+      ...s, portal: { ...s.portal, pendingGreetings: [...s.portal.pendingGreetings, { greeting: a.greeting, media: a.media }] },
+    });
+    case 'setGreeting': return frame({ greetings: s.frame.greetings.map(g => (g.id === a.id ? { ...g, status: a.status } : g)) });
+  }
+}
