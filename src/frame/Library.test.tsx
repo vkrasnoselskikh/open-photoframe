@@ -19,6 +19,7 @@ const viewed = () => screen.getByTestId('viewer').getAttribute('data-id');
 describe('альбомы', () => {
   it('люди без имени подписаны «Кто это?», названные – по имени', () => {
     const app = library();
+    tab('Люди');
     expect(screen.getAllByRole('button', { name: /Кто это\?/ })).toHaveLength(4);
     act(() => app.dispatch({ type: 'namePerson', id: 'misha', name: 'Миша' }));
     expect(screen.getByRole('button', { name: /Миша/ })).toBeInTheDocument();

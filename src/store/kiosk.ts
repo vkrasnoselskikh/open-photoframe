@@ -32,8 +32,10 @@ export async function openKiosk(): Promise<Store> {
     const restChanged = REST.some(k => a[k] !== b[k]);
     if (a.media === b.media && !restChanged) { a = b; return; }
     const before = new Set(a.media);
+    const left = new Set(b.media.map(m => m.id));
     const tx = db.transaction(['media', 'state'], 'readwrite', { durability: 'strict' });
     for (const m of b.media) if (!before.has(m)) void tx.objectStore('media').put(m, m.id);
+    for (const m of a.media) if (!left.has(m.id)) void tx.objectStore('media').delete(m.id);
     if (restChanged) void tx.objectStore('state').put(Object.fromEntries(REST.map(k => [k, b[k]])), 'rest');
     await tx.done;
     a = b;

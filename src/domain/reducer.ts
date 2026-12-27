@@ -47,6 +47,17 @@ function addMedia(frame: FrameState, incoming: Media[]): FrameState {
   return { ...frame, onboarded: true, media: [...frame.media, ...fresh], people, albums };
 }
 
+function deleteMedia(frame: FrameState, ids: Set<string>): FrameState {
+  const cloud = frame.media.filter(m => ids.has(m.id) && m.source === 'drive').map(m => m.hash);
+  return {
+    ...frame,
+    media: frame.media.filter(m => !ids.has(m.id)),
+    albums: frame.albums.map(a => (a.mediaIds.some(id => ids.has(id)) ? { ...a, mediaIds: a.mediaIds.filter(id => !ids.has(id)) } : a)).filter(a => a.mediaIds.length > 0),
+    greetings: frame.greetings.filter(g => !ids.has(g.mediaId)),
+    ...(cloud.length > 0 && { removed: [...(frame.removed ?? []), ...cloud] }),
+  };
+}
+
 /** Поле меняется, только если на рамке его не трогали позже. */
 function applySettings(frame: FrameState, { patch, at }: PendingChange): FrameState {
   const keys = (Object.keys(patch) as (keyof FrameSettings)[]).filter(k => (frame.settingsChangedAt[k] ?? '') <= at);
@@ -70,7 +81,7 @@ function sync(s: AppState): AppState {
   let frame = s.portal.pending.reduce(applySettings, s.frame);
   frame = s.portal.pendingGreetings.reduce(receiveGreeting, frame);
   if (frame.drive.connected) {
-    frame = addMedia(frame, s.world.cloud.filter(m => inChosenFolders(frame, m)));
+    frame = addMedia(frame, s.world.cloud.filter(m => inChosenFolders(frame, m) && !frame.removed?.includes(m.hash)));
     frame = { ...frame, drive: { connected: true, lastSyncAt: s.world.now } };
   }
   return { ...s, frame, portal: { ...s.portal, pending: [], pendingGreetings: [] } };
@@ -85,6 +96,7 @@ export function reducer(s: AppState, a: Action): AppState {
     case 'setCapacity': return frame({ capacityBytes: a.bytes });
     case 'finishOnboarding': return frame({ onboarded: true });
     case 'addMedia': return { ...s, frame: addMedia(s.frame, a.media) };
+    case 'deleteMedia': return { ...s, frame: deleteMedia(s.frame, new Set(a.ids)) };
     case 'addCloudMedia': return sync({ ...s, world: { ...s.world, cloud: [...s.world.cloud, ...a.media] } });
     case 'namePerson': {
       const person = { id: a.id, name: a.name.trim() ? a.name.trimStart() : null };

@@ -4,6 +4,7 @@ import { relativeDay } from '../domain/selectors';
 import type { Media } from '../domain/types';
 import { useApp, useKiosk } from '../store/store';
 import { t } from '../text/ru';
+import { ConfirmDelete } from './ConfirmDelete';
 import { Icon } from './icons';
 import { useIdle } from './useIdle';
 import { useSwipe } from './useSwipe';
@@ -21,6 +22,7 @@ export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Med
   const [currentId, setCurrentId] = useState(playlist[0].id);
   const [controls, setControls] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [deleting, setDeleting] = useState<Media | null>(null);
   const found = playlist.findIndex(m => m.id === currentId);
   const index = Math.max(0, found);
   const current = playlist[index];
@@ -38,13 +40,22 @@ export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Med
   advance.current = step;
   // Таймер зависит только от кадра: перерисовки из-за часов или новых фото его не сбрасывают.
   useEffect(() => {
-    if (paused) return;
+    if (paused || deleting) return;
     const timer = setInterval(() => advance.current(1), seconds * 1000);
     return () => clearInterval(timer);
-  }, [current.id, paused, seconds]);
+  }, [current.id, paused, deleting, seconds]);
   useIdle(HIDE_CONTROLS_MS, controls, () => setControls(false));
   useIdle(PAUSE_MS, paused, () => setPaused(false));
+  useIdle(PAUSE_MS, deleting !== null, () => setDeleting(null));
   const swipe = useSwipe(step);
+
+  const leave = () => {
+    const rest = playlist.filter(m => m.id !== current.id);
+    if (!rest.length) return;
+    // Без этого следующее фото приняли бы за только что пришедшее.
+    newest.current = rest[0].id;
+    setCurrentId(rest[index % rest.length].id);
+  };
 
   const caption = (
     <div className="caption">
@@ -53,7 +64,7 @@ export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Med
     </div>
   );
 
-  return (
+  return (<>
     <div className="show" data-testid="show" onClick={() => { if (!swipe.moved()) setControls(c => !c); }} {...swipe.handlers}>
       <div className="photo" key={current.id} data-testid="photo" data-id={current.id}>
         <MediaImage media={current} fit="contain" onError={() => step(1)} />
@@ -63,6 +74,7 @@ export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Med
         <div className="controls" onClick={e => e.stopPropagation()}>
           <div className="controls-top">
             {drive.lastSyncAt && <span className="quiet">{t.show.updated(relativeDay(drive.lastSyncAt, now))}</span>}
+            <button className="round" aria-label={t.remove.one} onClick={() => setDeleting(current)}><Icon name="trash" /></button>
             {gear}
           </div>
           {caption}
@@ -78,5 +90,6 @@ export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Med
         </div>
       )}
     </div>
-  );
+    {deleting && <ConfirmDelete media={[deleting]} onDelete={leave} onClose={() => setDeleting(null)} />}
+  </>);
 }

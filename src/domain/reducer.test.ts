@@ -146,3 +146,20 @@ it('после возврата даты настройки снова меня�
   expect(run(s, { type: 'changeSettings', from: 'frame', patch: { secondsPerPhoto: 5 } }).frame.settings.secondsPerPhoto).toBe(5);
   expect(run(s, { type: 'changeSettings', from: 'portal', patch: { secondsPerPhoto: 60 } }).frame.settings.secondsPerPhoto).toBe(60);
 });
+
+describe('удаление фото', () => {
+  it('убирает фото из альбомов и поздравлений; пустой альбом исчезает', () => {
+    let s = run(start(), { type: 'addMedia', media: [photo('a', { folder: 'Дача', source: 'usb' }), photo('b', { folder: 'Дача', source: 'usb' }), photo('c', { folder: 'Море', source: 'usb' })] },
+      { type: 'sendGreeting', media: photo('v', { kind: 'video', source: 'portal' }), greeting: { id: 'g', mediaId: 'v', from: 'Ани', showOn: null, status: 'new' } });
+    s = run(s, { type: 'deleteMedia', ids: ['a', 'c', 'v'] });
+    expect(s.frame.media.map(m => m.id)).toEqual(['b']);
+    expect(s.frame.albums).toMatchObject([{ name: 'Дача', mediaIds: ['b'] }]);
+    expect(s.frame.greetings).toEqual([]);
+  });
+  it('удалённое не возвращается из облака, но его можно принести снова самому', () => {
+    let s = run(bound(), { type: 'addCloudMedia', media: [photo('a'), photo('b')] }, { type: 'connectDrive' }, { type: 'deleteMedia', ids: ['a'] }, { type: 'sync' });
+    expect(s.frame.media.map(m => m.id)).toEqual(['b']);
+    s = run(s, { type: 'addMedia', media: [photo('a', { source: 'usb' })] });
+    expect(s.frame.media.map(m => m.id)).toEqual(['b', 'a']);
+  });
+});

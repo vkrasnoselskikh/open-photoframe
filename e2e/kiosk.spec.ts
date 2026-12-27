@@ -191,3 +191,26 @@ test('браузер признаёт рамку устанавливаемой'
   const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors') as { installabilityErrors: { errorId: string }[] };
   expect(installabilityErrors.map(e => e.errorId).filter(e => e !== 'in-incognito')).toEqual([]);
 });
+
+test('удалённое фото не возвращается после перезагрузки, его файл стёрт', async ({ page }) => {
+  await page.goto(site.url);
+  await ready(page);
+  await addPhotos(page, 'red', 'blue');
+  const files = () => page.evaluate(async () => {
+    const m = (navigator as unknown as { storageBuckets?: { open(n: string): Promise<{ getDirectory(): Promise<FileSystemDirectoryHandle> }> } }).storageBuckets;
+    const dir = m ? await (await m.open('photos')).getDirectory() : await (await navigator.storage.getDirectory()).getDirectoryHandle('photos');
+    let n = 0;
+    for await (const _ of (dir as unknown as { keys(): AsyncIterable<string> }).keys()) n++;
+    return n;
+  });
+  expect(await files()).toBe(2);
+  await page.getByTestId('show').click({ position: { x: 200, y: 200 } });
+  await page.getByRole('button', { name: 'Удалить фото' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Удалить' }).click();
+  await expect.poll(files).toBe(1);
+  await page.reload();
+  await expect(page.locator('img.whole')).toBeVisible();
+  await page.getByTestId('show').click({ position: { x: 200, y: 200 } });
+  await page.getByRole('button', { name: 'Альбомы' }).click();
+  await expect(page.getByTestId('tile')).toHaveCount(1);
+});

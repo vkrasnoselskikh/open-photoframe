@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
 import type { Media } from '../domain/types';
 import { importFiles, saveMedia } from '../services/importer';
+import { deleteMedia } from './deleteMedia';
 import { clearBlobs, getBlob, putBlob, useBucket } from './blobs';
 import { openKiosk } from './kiosk';
 import type { Store } from './store';
@@ -67,4 +68,25 @@ it('оборванное копирование сохраняет готовы�
   expect(r).toMatchObject({ duplicates: 40, full: false });
   expect(r.media).toHaveLength(5);
   expect(again.get().frame.media).toHaveLength(45);
+});
+
+it('удалённое фото не возвращается после перезапуска, файл стёрт, остальные на месте', async () => {
+  const s = await start();
+  for (const key of ['a', 'b']) await putBlob(key, new Blob([key]));
+  s.dispatch({ type: 'addMedia', media: [photo('a', { folder: 'Дача' }), photo('b', { folder: 'Дача' })] });
+  await deleteMedia(s, ['a']);
+  expect(await getBlob('a')).toBeUndefined();
+  expect(await getBlob('b')).toBeDefined();
+  const { frame } = (await restart()).get();
+  expect(frame.media.map(m => m.id)).toEqual(['b']);
+  expect(frame.albums).toMatchObject([{ mediaIds: ['b'] }]);
+});
+
+it('если список не записался, файл не стирается', async () => {
+  const s = await start();
+  await putBlob('a', new Blob(['a']));
+  s.dispatch({ type: 'addMedia', media: [photo('a')] });
+  await s.saved();
+  await deleteMedia({ ...s, saved: () => Promise.reject(new Error('нет места')) }, ['a']);
+  expect(await getBlob('a')).toBeDefined();
 });

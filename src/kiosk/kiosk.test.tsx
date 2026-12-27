@@ -18,10 +18,10 @@ it('экран не гаснет, запрет обновляется после
 });
 
 it('кнопка установки есть, только когда браузер её разрешил', () => {
-  renderApp(<Settings onClose={() => {}} />, { kiosk: true });
-  expect(screen.queryByRole('button', { name: 'Установить на планшет' })).toBeNull();
+  renderApp(<Settings onClose={() => {}} onWatch={() => {}} onPlaying={() => {}} />, { kiosk: true });
+  expect(screen.queryByRole('button', { name: /^Установить на планшет/ })).toBeNull();
   const prompt = vi.fn(async () => {});
   act(() => { window.dispatchEvent(Object.assign(new Event('beforeinstallprompt'), { prompt })); });
-  act(() => screen.getByRole('button', { name: 'Установить на планшет' }).click());
+  act(() => screen.getByRole('button', { name: /^Установить на планшет/ }).click());
   expect(prompt).toHaveBeenCalled();
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { MediaImage } from '../demo/MediaImage';
 import { parseQuery } from '../domain/query-ru';
 import { applyFilter, suggestQueries } from '../domain/search';
@@ -10,6 +10,7 @@ import type { Llm } from '../services/types';
 import { useApp, useDispatch, useKiosk } from '../store/store';
 import { t } from '../text/ru';
 import { Icon } from './icons';
+import { Lazy } from './Lazy';
 import { Viewer } from './Viewer';
 
 interface Props { onClose: () => void; onWatch: (title: string, media: Media[]) => void; onPlaying: (p: boolean) => void; llm?: Llm }
@@ -24,7 +25,7 @@ export function Ask({ onClose, onWatch, onPlaying, llm }: Props) {
   const [heard, setHeard] = useState(false);
   const [listening, setListening] = useState(false);
   const [asked, setAsked] = useState<string | null>(null);
-  const [found, setFound] = useState<Media[]>([]);
+  const [results, setFound] = useState<Media[]>([]);
   const [refining, setRefining] = useState(false);
   const [viewing, setViewing] = useState<{ id: Id; list: Media[] } | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
@@ -33,6 +34,7 @@ export function Ask({ onClose, onWatch, onPlaying, llm }: Props) {
   const mic = useRef<AbortController | null>(null);
   useEffect(() => () => { request.current?.abort(); mic.current?.abort(); }, []);
 
+  const found = useMemo(() => { const ids = new Set(frame.media.map(m => m.id)); return results.filter(m => ids.has(m.id)); }, [results, frame.media]);
   const media = visibleMedia(frame, now).filter(m => m.kind === 'photo');
   const ctx = queryContext(frame, now);
   const hints = suggestQueries(ctx, media);
@@ -103,7 +105,7 @@ export function Ask({ onClose, onWatch, onPlaying, llm }: Props) {
             {saved ? <span>{t.ask.saved}</span> : naming === null && <button onClick={() => setNaming(asked)}>{t.ask.saveAlbum}</button>}
           </div>
           {naming !== null && <form className="ask-line" onSubmit={e => { e.preventDefault(); save(); }}><input aria-label={t.ask.albumName} value={naming} maxLength={60} onChange={e => setNaming(e.target.value)} /><button type="submit" className="primary">{t.common.save}</button></form>}
-          <div className="grid">{found.map(m => <button key={m.id} className="tile" data-testid="tile" aria-label={m.place ?? t.library.allPhotos} onClick={() => setViewing({ id: m.id, list: found })}><MediaImage media={m} /></button>)}</div>
+          <div className="grid">{found.map(m => <button key={m.id} className="tile" data-testid="tile" aria-label={m.place ?? t.library.allPhotos} onClick={() => setViewing({ id: m.id, list: found })}><Lazy><MediaImage media={m} /></Lazy></button>)}</div>
         </>}
         {asked !== null && found.length === 0 && (refining
           ? <div className="center" role="status"><h2>{t.ask.thinking}</h2></div>

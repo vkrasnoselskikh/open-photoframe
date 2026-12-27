@@ -42,6 +42,8 @@ export interface FrameState {
   media: Media[];
   people: Person[];
   albums: Album[];
+  /** Хеши удалённых облачных фото: синхронизация их не возвращает. */
+  removed?: string[];
   greetings: Greeting[];
   settings: FrameSettings;
   settingsChangedAt: Partial<Record<keyof FrameSettings, string>>;
@@ -83,6 +85,7 @@ export type Action =
   | { type: 'setCapacity'; bytes: number }
   | { type: 'finishOnboarding' }
   | { type: 'addMedia'; media: Media[] }
+  | { type: 'deleteMedia'; ids: Id[] }
   | { type: 'addCloudMedia'; media: Media[] }
   | { type: 'namePerson'; id: Id; name: string }
   | { type: 'tagPerson'; mediaId: Id; personId: Id }

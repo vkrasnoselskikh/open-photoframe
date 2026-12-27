@@ -8,7 +8,7 @@ import { useWakeLock } from '../kiosk/wakeLock';
 import { useApp, useDispatch, useKiosk } from '../store/store';
 import { Ask } from './Ask';
 import { GreetingCard } from './Greeting';
-import { Gear } from './Gear';
+import { Icon } from './icons';
 import { Library } from './Library';
 import { VideoScreen } from './VideoView';
 import { AddPhotos, COPYING, type Busy, type Usb } from './AddPhotos';
@@ -69,7 +69,7 @@ export function FrameApp() {
   const whom = fresh[0]?.personIds.includes(personId ?? '') ? frame.people.find(p => p.id === personId)?.name ?? undefined : undefined;
   const chosen = album ? album.ids.flatMap(id => frame.media.find(m => m.id === id) ?? []) : [];
   const watch = (title: string, media: Media[]) => { setAlbum({ title, ids: media.map(m => m.id) }); setScreen('show'); };
-  const gear = <Gear onOpen={() => setScreen('settings')} />;
+  const gear = <button className="round" aria-label={t.settings.gear} onClick={() => setScreen('settings')}><Icon name="gear" /></button>;
   return (
     <main className="frame">
       {screen === 'show' && !empty && (chosen.length
@@ -77,7 +77,7 @@ export function FrameApp() {
         : <Slideshow key="fresh" title={whom} playlist={fresh} go={setScreen} gear={gear} />)}
       {screen === 'library' && <Library onClose={home} onWatch={watch} onPlaying={setPlaying} />}
       {screen === 'ask' && <Ask onClose={home} onWatch={watch} onPlaying={setPlaying} />}
-      {screen === 'settings' && <Settings onClose={home} />}
+      {screen === 'settings' && <Settings onClose={home} onWatch={watch} onPlaying={setPlaying} />}
       {(screen === 'add' || (screen === 'show' && empty)) && <AddPhotos usb={usb} onUsb={setUsb} onBusy={setBusy} onOpen={() => setScreen('add')} onClose={empty ? null : home} gear={gear} onVideos={empty && visibleVideos(frame, now).length ? () => { setUsb(null); setScreen('library'); } : undefined} />}
       {film && <VideoScreen media={film} onPlaying={setPlaying} onClose={() => { setVideo(null); setPlaying(false); }} />}
       {greeting && !film && busy === null && !playing && (

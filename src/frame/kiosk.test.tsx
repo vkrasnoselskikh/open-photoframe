@@ -57,18 +57,21 @@ it('в настройках нет кабинета и умных подборо
   const { useBucket } = await import('../store/blobs');
   useBucket('settings-test');
   try {
-    renderApp(<Settings onClose={nop} />, kiosk);
+    renderApp(<Settings onClose={nop} onWatch={nop} onPlaying={nop} />, kiosk);
+    expect(await screen.findByText('Мало места')).toBeInTheDocument();
+    expect(screen.queryByText('Кабинет и облака')).toBeNull();
+    expect(screen.queryByText('Умные подборки')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Память/ }));
     expect(await screen.findByText('Занято 9,5 ГБ из 10 ГБ')).toBeInTheDocument();
     expect(screen.getByText('Осталось мало места')).toBeInTheDocument();
     expect(screen.getByText(/Браузер может стереть фото/)).toBeInTheDocument();
-    expect(screen.queryByText('Кабинет и облака')).toBeNull();
-    expect(screen.queryByText('Умные подборки')).toBeNull();
   } finally { vi.unstubAllGlobals(); useBucket('photos'); }
 });
 
 it('не обещает найти людей сама', () => {
   renderApp(<Library onClose={nop} onWatch={nop} onPlaying={nop} />, kiosk);
   expect(screen.queryByText(/Рамка найдёт людей/)).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: 'Люди' }));
   expect(screen.getByText(/Отметить человека/)).toBeInTheDocument();
 });
 
