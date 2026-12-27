@@ -108,7 +108,7 @@ describe('холст и редактор', () => {
     fireEvent.click(screen.getAllByTestId('found')[0]);
     await waitFor(async () => expect((await album()).mediaIds).toEqual(['m-3']));
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'абракадабра' } });
-    expect(screen.getByText('Ничего не нашлось')).toBeInTheDocument();
+    expect(screen.getByText('Таких фото не нашлось')).toBeInTheDocument();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'кемер' } });
     fireEvent.click(await button('Добавить все: 2'));
     await waitFor(async () => expect((await album()).mediaIds).toHaveLength(3));
@@ -119,9 +119,9 @@ describe('холст и редактор', () => {
     await waitFor(() => expect(screen.getAllByTestId('page')).toHaveLength(3), { timeout: 5_000 });
     fireEvent.click(screen.getAllByTestId('page')[1]);
     fireEvent.click(await button('Сделать обложкой')); fireEvent.click(await button('Раньше'));
-    await waitFor(async () => expect(await album()).toMatchObject({ cover: 'm-1', mediaIds: ['m-1', 'm-3', 'm-2'], ordered: true }));
+    await waitFor(async () => expect(await album()).toMatchObject({ cover: 'm-1', mediaIds: ['m-1', 'm-2', 'm-3'], ordered: true }));
     fireEvent.click(await button('Убрать из альбома'));
-    await waitFor(async () => expect((await album()).mediaIds).toEqual(['m-3', 'm-2']));
+    await waitFor(async () => expect((await album()).mediaIds).toEqual(['m-2', 'm-3']));
   }, 10_000);
   it('переименовывает и удаляет альбом', async () => {
     await open();

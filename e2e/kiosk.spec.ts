@@ -302,8 +302,8 @@ test('иконки из манифеста есть на сайте, а экра
   await page.goto(site.url);
   const sizes = await page.evaluate(srcs => Promise.all(srcs.map(async src => { const i = new Image(); i.src = src; await i.decode(); return `${i.width}x${i.height}`; })), manifest.icons.map(i => i.src));
   expect(sizes).toEqual(manifest.icons.map(i => i.sizes));
-  expect(manifest.background_color).toBe('#1b1a19');
-  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(27, 26, 25)');
+  expect(manifest.background_color).toBe('#101113');
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(16, 17, 19)');
 });
 
 test('фото приближается двумя пальцами', async ({ browser }) => {

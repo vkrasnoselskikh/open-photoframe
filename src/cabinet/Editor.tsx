@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { AlbumOp } from '../../server/ops';
 import { Icon } from '../frame/icons';
 import { t } from '../text/ru';
+import { coverOf, pagesOf } from './album';
 import type { Album, Shelf } from './api';
 import { caption, Finder, Picture } from './Finder';
 import { Confirm } from './Modal';
@@ -26,12 +27,10 @@ export function Editor({ frame, shelf, album, from, onEdit, onRemove, onClose, o
   useEffect(() => setName(album.name), [album.name]);
 
   const photos = new Map(shelf.media.map(p => [p.id, p]));
-  const inside = album.mediaIds.filter(id => photos.has(id));
-  // Без ручного порядка рамка показывает от новых к старым: здесь так же.
-  const pages = album.ordered ? inside : [...inside].sort((a, b) => (photos.get(b)!.takenAt ?? '').localeCompare(photos.get(a)!.takenAt ?? ''));
+  const pages = pagesOf(album, photos).map(p => p.id);
   const at = picked ? pages.indexOf(picked) : -1;
   const chosen = at >= 0 ? picked! : null;
-  const cover = album.cover ?? pages[0];
+  const cover = coverOf(album, pages.map(id => photos.get(id)!))?.id;
 
   const place = (id: string, to: number) => { const order = pages.filter(x => x !== id); order.splice(to, 0, id); onEdit({ order }); };
   const rename = () => { if (name.trim() && name.trim() !== album.name) onEdit({ name: name.trim() }); else setName(album.name); };

@@ -90,13 +90,15 @@ export function createShelf(db: Db, now: () => number) {
       write(frame, id, applyOp(known?.data ? JSON.parse(known.data) as ShelfAlbum : { name: '', mediaIds: [], origin: 'hand' }, clean), now());
     },
     remove(frame: string, id: string) { if (row(frame, id)?.data) write(frame, id, null, now()); run('DELETE FROM board WHERE frame_id = ? AND item = ?', frame, `album:${id}`); },
-    /** x: null убирает с холста. */
+    /** Вместо места null: предмет убирают с холста. */
     move(frame: string, body: unknown) {
-      if (!isObject(body) || !isId(body.item) || !/^(album|photo):/.test(body.item)) throw new Bad('item');
-      if (body.x === null) run('DELETE FROM board WHERE frame_id = ? AND item = ?', frame, body.item);
-      else {
-        const [x, y] = [body.x, body.y].map(n => { if (typeof n !== 'number' || !(Math.abs(n) < 1e5)) throw new Bad('place'); return Math.round(n); });
-        run('INSERT OR REPLACE INTO board VALUES (?, ?, ?, ?)', frame, body.item, x, y);
+      if (!isObject(body) || !isObject(body.places)) throw new Bad('places');
+      for (const [item, place] of Object.entries(body.places)) {
+        if (!isId(item) || !/^(album|photo):/.test(item)) throw new Bad('item');
+        if (place === null) { run('DELETE FROM board WHERE frame_id = ? AND item = ?', frame, item); continue; }
+        if (!Array.isArray(place) || place.length !== 2) throw new Bad('place');
+        const [x, y] = place.map((n: unknown) => { if (typeof n !== 'number' || !(Math.abs(n) < 1e5)) throw new Bad('place'); return Math.round(n); });
+        run('INSERT OR REPLACE INTO board VALUES (?, ?, ?, ?)', frame, item, x, y);
       }
       bump(frame);
     },

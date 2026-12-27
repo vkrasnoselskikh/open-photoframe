@@ -59,6 +59,35 @@ test('код → вход → выбор в Google Фото → рамка ск�
     await expect(cabinet.getByText('Готово: 2 фото на рамке')).toBeVisible({ timeout: 15_000 });
     expect(google.sessions.size).toBe(0);
     expect(await cabinet.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // Холст: папка двигается, остальные стоят, место запоминается; правка доходит до рамки.
+    const desk = await phone.newPage();
+    await desk.setViewportSize({ width: 1280, height: 800 });
+    await desk.goto(`${url}/cabinet`);
+    for (const name of ['Кемер', 'Дача']) {
+      await desk.getByRole('button', { name: 'Добавить на холст' }).click();
+      await desk.getByRole('button', { name: 'Новый альбом' }).click();
+      await desk.getByLabel('Название альбома').fill(name);
+      await desk.getByRole('button', { name: 'Создать' }).click();
+      if (name === 'Кемер') {
+        await desk.getByRole('searchbox').fill('летом');
+        await expect(desk.getByTestId('found')).toHaveCount(2);
+        await desk.getByTestId('found').first().click();
+        await expect.poll(() => desk.getByTestId('page').locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(100);
+      }
+      await desk.getByRole('button', { name: 'К холсту' }).click();
+    }
+    const box = async (name: RegExp) => { const b = (await desk.getByRole('button', { name }).boundingBox())!; return [Math.round(b.x), Math.round(b.y)]; };
+    const still = await box(/^Дача/), [x, y] = await box(/^Кемер/);
+    await desk.mouse.move(x + 60, y + 60); await desk.mouse.down(); await desk.mouse.move(x + 300, y + 200); await desk.mouse.move(x + 560, y + 260); await desk.mouse.up();
+    expect(await box(/^Кемер/)).toEqual([x + 500, y + 200]);
+    expect(await box(/^Дача/)).toEqual(still);
+    await desk.waitForTimeout(500);
+    await desk.reload();
+    await expect.poll(() => box(/^Кемер/)).toEqual([x + 500, y + 200]);
+    expect(await box(/^Дача/)).toEqual(still);
+    await frame.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect.poll(() => frame.evaluate(async () => (await (await fetch('/api/frame/albums', { method: 'POST', headers: { authorization: `Bearer ${(JSON.parse(localStorage.getItem('photoframe-link')!) as { token: string }).token}` }, body: JSON.stringify({ now: new Date().toISOString(), albums: [] }) })).json() as { albums: { name: string }[] }).albums.length)).toBe(2);
+    await desk.close();
     // Кабинет на том же планшете не подменяется рамкой из кеша.
     const same = await tablet.newPage();
     await same.goto(`${url}/cabinet`);

@@ -285,12 +285,11 @@ describe('альбомы', () => {
     const c = await connected();
     await c.me.post(`/api/frames/${c.id}/albums/hand-1`, { name: 'Кемер', add: ['1', '2', '3'] });
     await c.me.post(`/api/frames/${c.id}/albums/hand-1`, { order: ['3', '1'] });
-    await c.me.post(`/api/frames/${c.id}/board`, { item: 'album:hand-1', x: 100.4, y: -20 });
-    await c.me.post(`/api/frames/${c.id}/board`, { item: 'photo:1', x: 0, y: 0 });
-    await c.me.post(`/api/frames/${c.id}/board`, { item: 'photo:1', x: null });
+    await c.me.post(`/api/frames/${c.id}/board`, { places: { 'album:hand-1': [100.4, -20], 'photo:1': [0, 0] } });
+    await c.me.post(`/api/frames/${c.id}/board`, { places: { 'photo:1': null } });
     expect(await shelf(c)).toMatchObject({ albums: [{ name: 'Кемер', mediaIds: ['3', '1', '2'], ordered: true }], board: { 'album:hand-1': [100, -20] } });
     expect((await c.me.post(`/api/frames/${c.id}/albums/hand-2`, { add: ['1'] })).status).toBe(400);
-    expect((await c.me.post(`/api/frames/${c.id}/board`, { item: 'photo:1', x: 'слева', y: 0 })).status).toBe(400);
+    expect((await c.me.post(`/api/frames/${c.id}/board`, { places: { 'photo:1': ['слева', 0] } })).status).toBe(400);
   });
   it('отмеченное в Google Фото попадает в выбранный альбом', async () => {
     const c = await connected();
@@ -302,7 +301,7 @@ describe('альбомы', () => {
   });
   it('выключили на рамке или отвязали: сервер всё стирает', async () => {
     const c = await connected();
-    const fill = async () => { await say(c.frame.token, '/api/frame/library/m-1', 'PUT', photo); await send(c.frame.token, [album('a', ['m-1'])]); await c.me.post(`/api/frames/${c.id}/board`, { item: 'album:a', x: 1, y: 1 }); };
+    const fill = async () => { await say(c.frame.token, '/api/frame/library/m-1', 'PUT', photo); await send(c.frame.token, [album('a', ['m-1'])]); await c.me.post(`/api/frames/${c.id}/board`, { places: { 'album:a': [1, 1] } }); };
     const left = () => ['library', 'albums', 'board'].map(x => db.prepare(`SELECT count(*) n FROM ${x}`).get()!.n);
     await fill();
     expect(left()).toEqual([1, 1, 1]);

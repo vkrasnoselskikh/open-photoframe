@@ -236,7 +236,7 @@ export function createApp({ db, publicUrl, clientId, clientSecret, secretKey, fr
     }],
     ['POST', /^\/api\/frames\/([\w-]+)\/albums\/([^/]+)$/, async (r, id, _, album) => { const op = await body(r); together(() => shelf.edit(ownFrame(r, id), album, op)); return json({}); }],
     ['DELETE', /^\/api\/frames\/([\w-]+)\/albums\/([^/]+)$/, (r, id, _, album) => { shelf.remove(ownFrame(r, id), album); return json({}); }],
-    ['POST', /^\/api\/frames\/([\w-]+)\/board$/, async (r, id) => { const place = await body(r); shelf.move(ownFrame(r, id), place); return json({}); }],
+    ['POST', /^\/api\/frames\/([\w-]+)\/board$/, async (r, id) => { const places = await body(r); together(() => shelf.move(ownFrame(r, id), places)); return json({}); }],
     ['GET', /^\/api\/picks\/([\w-]+)$/, async (r, id) => {
       const pick = get<Pick>(`${PICK} WHERE p.id = ? AND f.user_id = ?`, id, person(r).id);
       if (!pick) throw new Fail(404, 'pick');

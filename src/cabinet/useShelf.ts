@@ -10,7 +10,7 @@ export interface Shelving {
   edit(album: string, op: AlbumOp): void;
   remove(album: string): void;
   /** null убирает с холста. */
-  move(item: string, place: [number, number] | null): void;
+  move(places: Record<string, [number, number] | null>): void;
 }
 
 /** Альбомы рамки. Правка видна сразу; если не дошла до сервера, возвращается как было. */
@@ -49,9 +49,6 @@ export function useShelf(frame: string): Shelving {
       return { ...s, albums: known ? s.albums.map(a => (a === known ? next : a)) : [...s.albums, next] };
     }, () => api(`/frames/${frame}/albums/${encodeURIComponent(id)}`, 'POST', op)),
     remove: id => change(s => ({ ...s, albums: s.albums.filter(a => a.id !== id) }), () => api(`/frames/${frame}/albums/${encodeURIComponent(id)}`, 'DELETE')),
-    move: (item, place) => change(s => {
-      const { [item]: _, ...board } = s.board;
-      return { ...s, board: place ? { ...board, [item]: place } : board };
-    }, () => api(`/frames/${frame}/board`, 'POST', place ? { item, x: place[0], y: place[1] } : { item, x: null })),
+    move: places => change(s => ({ ...s, board: Object.fromEntries(Object.entries({ ...s.board, ...places }).filter((e): e is [string, [number, number]] => e[1] !== null)) }), () => api(`/frames/${frame}/board`, 'POST', { places })),
   };
 }

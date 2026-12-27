@@ -94,7 +94,20 @@ export function Library({ cleaning = false, tab: outerTab, onTab, onSearch, onAd
       </button>
     );
   };
-  const card = (c: Card) => (
+  const folder = (c: Card) => {
+    const cover = c.cover ?? c.media.find(m => m.kind === 'photo') ?? c.media[0];
+    const under = c.media.find(m => m !== cover);
+    return (
+      <button key={c.open.id} className="collection album" onClick={() => enter(c.open)}>
+        <span className="folder">
+          {under && <span className="leaf under"><Lazy><MediaImage media={under} /></Lazy></span>}
+          <span className="leaf"><Lazy><MediaImage media={cover} /></Lazy></span>
+          <span className="flap"><span className="name">{c.name}</span> <small className="quiet">{t.library.count(c.media.length)}</small></span>
+        </span>
+      </button>
+    );
+  };
+  const card = (c: Card) => (c.open.kind === 'album' ? folder(c) :
     <button key={`${c.open.kind}${c.open.id}`} className={c.face ? 'collection person' : 'collection'} onClick={() => enter(c.open)}>
       {c.face ?? <span className="cover"><Lazy><MediaImage media={c.cover ?? c.media.find(m => m.kind === 'photo') ?? c.media[0]} /></Lazy></span>}
       <span className="name">{c.name}</span> <small className="quiet">{t.library.count(c.media.length)}</small>

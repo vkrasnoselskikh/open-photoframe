@@ -3,6 +3,7 @@ import { relativeDay } from '../domain/selectors';
 import { Icon } from '../frame/icons';
 import { t } from '../text/ru';
 import { api, type Album, type Frame, type Me, type Photo, type Shelf } from './api';
+import { coverOf, pagesOf } from './album';
 import { Editor } from './Editor';
 import { caption, Finder, Picture } from './Finder';
 import { Confirm, Modal } from './Modal';
@@ -61,6 +62,8 @@ export function Board({ me, frame, frames, onFrame, onAddFrame, onLogout, onChan
   const places = shelf ? arrange(shelf, [...shelf.albums.map(a => `album:${a.id}`), ...pinned.map(p => `photo:${p.id}`)], innerWidth) : new Map<string, Place>();
   const album = open && shelf?.albums.find(a => a.id === open.id);
   const seen = viewing && photos.get(viewing);
+  // Вместе с передвинутой папкой запоминаем и остальные: иначе они переедут на освободившиеся места.
+  const put = (item: string, place: Place | null) => move({ ...Object.fromEntries(places), [item]: place });
   const create = () => {
     const id = `hand-${crypto.randomUUID()}`;
     edit(id, { name: name.trim() }); setDialog(null); setName(''); setOpen({ id, from: null });
@@ -74,8 +77,8 @@ export function Board({ me, frame, frames, onFrame, onAddFrame, onLogout, onChan
       onPointerMove={e => { const g = grip.current; if (g) setPan([g.pan[0] + e.clientX - g.x, g.pan[1] + e.clientY - g.y]); }}
       onPointerUp={() => { grip.current = null; }} onPointerLeave={() => { grip.current = null; }}>
       <div className="field" style={{ '--px': `${pan[0]}px`, '--py': `${pan[1]}px` } as CSSProperties}>
-        {shelf?.albums.map(a => <Movable key={a.id} place={places.get(`album:${a.id}`)!} onMove={p => move(`album:${a.id}`, p)} onOpen={from => setOpen({ id: a.id, from })} className={open?.id === a.id ? 'folder opened' : 'folder'} label={`${a.name}, ${t.library.count(a.mediaIds.filter(id => photos.has(id)).length)}`}><Folder frame={frame.id} album={a} photos={photos} /></Movable>)}
-        {pinned.map(p => <Movable key={p.id} place={places.get(`photo:${p.id}`)!} onMove={to => move(`photo:${p.id}`, to)} onOpen={() => setViewing(p.id)} className="pinned" label={caption(p)}><Picture frame={frame.id} photo={p} /></Movable>)}
+        {shelf?.albums.map(a => <Movable key={a.id} place={places.get(`album:${a.id}`)!} onMove={p => put(`album:${a.id}`, p)} onOpen={from => setOpen({ id: a.id, from })} className={open?.id === a.id ? 'folder opened' : 'folder'} label={`${a.name}, ${t.library.count(a.mediaIds.filter(id => photos.has(id)).length)}`}><Folder frame={frame.id} album={a} photos={photos} /></Movable>)}
+        {pinned.map(p => <Movable key={p.id} place={places.get(`photo:${p.id}`)!} onMove={to => put(`photo:${p.id}`, to)} onOpen={() => setViewing(p.id)} className="pinned" label={caption(p)}><Picture frame={frame.id} photo={p} /></Movable>)}
       </div>
 
       <div className="corner top-left">
@@ -88,11 +91,11 @@ export function Board({ me, frame, frames, onFrame, onAddFrame, onLogout, onChan
         </div>}
       </div>
       <div className="corner notes">
-        {(problem || failed) && <p role="alert" className="note bad">{t.cabinet.offline}</p>}
+        {(problem || (failed && !open)) && <p role="alert" className="note bad">{t.cabinet.offline}</p>}
         {shelf && shelf.shared === false && <p className="note">{t.cabinet.hidden}</p>}
         {shelf && shelf.shared === null && <p className="note">{t.cabinet.preparing}</p>}
         {!me.photos && <div className="note"><h2>{t.cabinet.accessTitle}</h2><p>{t.cabinet.accessText}</p><a className="button main" href="/auth/google?photos=1">{t.cabinet.access}</a></div>}
-        <PickStatus picking={picking} online={online} />
+        {!open && <PickStatus picking={picking} online={online} />}
       </div>
       <div className="corner bottom-right">
         <button className="bar" aria-label={t.cabinet.center} onClick={() => setPan([0, 0])}><Icon name="home" /></button>
@@ -107,9 +110,9 @@ export function Board({ me, frame, frames, onFrame, onAddFrame, onLogout, onChan
       {shelf && album && <Editor key={album.id} frame={frame.id} shelf={shelf} album={album} from={open.from} onClose={() => setOpen(null)} onEdit={op => edit(album.id, op)} onRemove={() => { setOpen(null); remove(album.id); }} onGoogle={me.photos ? () => void picking.choose(album.id) : null} />}
       {open && <div className="over"><PickStatus picking={picking} online={online} />{failed && <p role="alert" className="note bad">{t.cabinet.offline}</p>}</div>}
       {dialog === 'album' && <Modal title={t.cabinet.newAlbum} onClose={() => setDialog(null)}><form onSubmit={e => { e.preventDefault(); if (name.trim()) create(); }}><input aria-label={t.ask.albumName} placeholder={t.cabinet.albumExample} value={name} maxLength={60} onChange={e => setName(e.target.value)} /><div className="line"><button type="submit" className="main" disabled={!name.trim()}>{t.library.create}</button><button type="button" onClick={() => setDialog(null)}>{t.common.cancel}</button></div></form></Modal>}
-      {dialog === 'photo' && shelf && <Modal wide title={t.cabinet.pinPhoto} onClose={() => setDialog(null)}><Finder frame={frame.id} shelf={shelf} chosen={new Set(pinned.map(p => p.id))} onToggle={id => move(`photo:${id}`, shelf.board[`photo:${id}`] ? null : spare())} /><button className="main" onClick={() => setDialog(null)}>{t.common.done}</button></Modal>}
+      {dialog === 'photo' && shelf && <Modal wide title={t.cabinet.pinPhoto} onClose={() => setDialog(null)}><Finder frame={frame.id} shelf={shelf} chosen={new Set(pinned.map(p => p.id))} onToggle={id => put(`photo:${id}`, shelf.board[`photo:${id}`] ? null : spare())} /><button className="main" onClick={() => setDialog(null)}>{t.common.done}</button></Modal>}
       {dialog === 'unbind' && <Confirm title={t.portal.unbindTitle} text={t.cabinet.unbindText} action={t.portal.unbind} onAction={() => void unbind()} onClose={() => setDialog(null)} />}
-      {seen && <Modal title={caption(seen)} onClose={() => setViewing(null)}><div className="large"><Picture frame={frame.id} photo={seen} /></div><div className="line"><button onClick={() => { move(`photo:${seen.id}`, null); setViewing(null); }}>{t.cabinet.unpin}</button><button className="main" onClick={() => setViewing(null)}>{t.common.close}</button></div></Modal>}
+      {seen && <Modal title={caption(seen)} onClose={() => setViewing(null)}><div className="large"><Picture frame={frame.id} photo={seen} /></div><div className="line"><button onClick={() => { put(`photo:${seen.id}`, null); setViewing(null); }}>{t.cabinet.unpin}</button><button className="main" onClick={() => setViewing(null)}>{t.common.close}</button></div></Modal>}
     </div>
   );
 }
@@ -134,8 +137,8 @@ function Movable({ place, onMove, onOpen, className, label, children }: { place:
 }
 
 function Folder({ frame, album, photos }: { frame: string; album: Album; photos: Map<string, Photo> }) {
-  const inside = album.mediaIds.flatMap(id => photos.get(id) ?? []);
-  const cover = photos.get(album.cover ?? '') ?? inside[0];
+  const inside = pagesOf(album, photos);
+  const cover = coverOf(album, inside);
   const next = inside.find(p => p !== cover);
   return <>
     <span className="leaf back">{next && <Picture frame={frame} photo={next} />}</span>

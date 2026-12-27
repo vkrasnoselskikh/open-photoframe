@@ -73,7 +73,7 @@
 @keyframes unfold { from { clip-path: inset(var(--t, 30vh) var(--r, 40vw) var(--b, 30vh) var(--l, 40vw) round 18px); } to { clip-path: inset(0 0 0 0 round 0); } }
 @keyframes appear { from { opacity: 0; } }
 .editor header { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding-bottom: 16px; }
-.cab .title { width: auto; flex: 0 1 460px; min-width: 0; background: none; box-shadow: none; font-size: 28px; font-weight: 650; letter-spacing: -0.02em; padding: 4px 10px; }
+.cab .title { width: auto; field-sizing: content; flex: 0 1 auto; min-width: 3em; background: none; box-shadow: none; font-size: 28px; font-weight: 650; letter-spacing: -0.02em; padding: 4px 10px; }
 .cab .title:hover, .cab .title:focus { background: #fff; }
 .editor .count { flex: 1; white-space: nowrap; }
 .sheet, .source { min-height: 0; overflow: auto; padding: 20px; border-radius: 28px; }
@@ -104,7 +104,7 @@
   .board { overflow: auto; touch-action: auto; cursor: default; padding: 88px 0 200px; }
   .field { position: static; transform: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); justify-items: center; gap: 22px 0; padding: 0 8px; }
   .cab .field > button { position: relative; transform: none; touch-action: auto; }
-  .cab .field > .folder { width: 172px; zoom: 0.92; }
+  .cab .field > .folder { zoom: 0.8; }
   .cab .field > .pinned { width: 150px; height: 190px; }
   .corner, .over { position: fixed; }
   .top-left { left: 12px; right: 12px; top: 12px; }
@@ -114,7 +114,7 @@
   .notes, .over { left: 12px; right: 12px; bottom: 72px; max-width: none; }
   .over { bottom: 12px; }
   .editor { position: fixed; display: block; overflow: auto; padding: 12px; }
-  .cab .title { flex: 1 1 0; font-size: 22px; }
+  .cab .title { width: auto; flex: 1 1 0; font-size: 22px; }
   .editor .count { flex: none; }
   .sheet { overflow: visible; margin-bottom: 12px; padding: 14px; }
   .wall.big { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 118px; overflow-x: auto; padding: 4px; }
