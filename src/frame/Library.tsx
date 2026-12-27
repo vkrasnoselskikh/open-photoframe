@@ -1,0 +1,66 @@
+import { useState } from 'react';
+import { Face } from '../demo/Face';
+import { MediaImage } from '../demo/MediaImage';
+import { newestFirst, visibleMedia, visibleVideos } from '../domain/selectors';
+import type { Id, Media } from '../domain/types';
+import { useApp } from '../store/store';
+import { t } from '../text/ru';
+import { Icon } from './icons';
+import { Viewer } from './Viewer';
+
+type Tab = 'people' | 'albums' | 'videos';
+interface Props { onClose: () => void; onWatch: (title: string, media: Media[]) => void; onPlaying: (p: boolean) => void }
+
+export function Library({ onClose, onWatch, onPlaying }: Props) {
+  const frame = useApp(s => s.frame);
+  const now = useApp(s => s.world.now);
+  const [tab, setTab] = useState<Tab>('people');
+  const [opened, setOpened] = useState<{ kind: 'person' | 'album'; id: Id } | null>(null);
+  const [viewing, setViewing] = useState<Id | null>(null);
+
+  const all = visibleMedia(frame, now);
+  const videos = visibleVideos(frame, now);
+  const byPerson = (id: Id) => newestFirst(all.filter(m => m.personIds.includes(id)));
+  const byAlbum = (id: Id) => { const ids = new Set(frame.albums.find(a => a.id === id)?.mediaIds); return newestFirst(all.filter(m => ids.has(m.id))); };
+  const greetingOf = (m: Media) => frame.greetings.find(g => g.mediaId === m.id);
+  const people = [...frame.people].sort((a, b) => Number(!a.name) - Number(!b.name) || byPerson(b.id).length - byPerson(a.id).length);
+
+  const list = opened?.kind === 'person' ? byPerson(opened.id) : opened ? byAlbum(opened.id) : videos;
+  const title = opened?.kind === 'person' ? frame.people.find(p => p.id === opened.id)?.name ?? t.common.whoIsIt
+    : opened ? frame.albums.find(a => a.id === opened.id)?.name ?? '' : t.library.title;
+  const photos = list.filter(m => m.kind === 'photo');
+
+  const tile = (m: Media) => {
+    const greeting = greetingOf(m);
+    return (
+      <button key={m.id} className="tile" data-testid="tile" aria-label={greeting ? t.library.from(greeting.from) : m.kind === 'video' ? t.library.video : m.place ?? t.library.allPhotos} onClick={() => setViewing(m.id)}>
+        {m.kind === 'video' && m.src.type === 'blob' ? <Icon name="play" /> : <MediaImage media={m} />}
+        {greeting && greeting.status !== 'seen' && <span className="badge">{t.library.isNew}</span>}
+        {m.kind === 'video' && <span className="tile-label"><Icon name="play" /> {greeting ? t.library.from(greeting.from) : t.library.video}</span>}
+      </button>
+    );
+  };
+
+  return (
+    <section className="page">
+      <header className="page-head">
+        <button aria-label={t.common.back} onClick={() => (opened ? setOpened(null) : onClose())}><Icon name="back" /></button>
+        <h1>{title}</h1><span className="grow" />
+        {opened
+          ? photos.length > 0 && <button className="primary" onClick={() => onWatch(title, photos)}><Icon name="play" />{t.library.watchAll}</button>
+          : <div className="tabs" role="tablist">{(['people', 'albums', 'videos'] as const).map(id => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{t.library[id]}</button>)}</div>}
+      </header>
+
+      {opened && <div className="grid">{list.map(tile)}</div>}
+      {!opened && tab === 'people' && (people.length
+        ? <div className="people">{people.map(p => <button key={p.id} className="person" onClick={() => setOpened({ kind: 'person', id: p.id })}><Face person={p} />{p.name ?? t.common.whoIsIt} <small className="quiet">{t.library.count(byPerson(p.id).length)}</small></button>)}</div>
+        : <div className="center"><p>{t.library.peopleHint}</p></div>)}
+      {!opened && tab === 'albums' && (frame.albums.length
+        ? <div className="grid">{frame.albums.map(a => { const items = byAlbum(a.id); return <button key={a.id} className="tile" onClick={() => setOpened({ kind: 'album', id: a.id })}>{items[0] && <MediaImage media={items[0]} />}<span className="tile-label">{a.name} <small>{t.library.count(items.length)}</small></span></button>; })}</div>
+        : <div className="center"><p>{t.library.empty}</p></div>)}
+      {!opened && tab === 'videos' && (videos.length ? <div className="grid">{videos.map(tile)}</div> : <div className="center"><p>{t.library.empty}</p></div>)}
+
+      {viewing && <Viewer media={list} startId={viewing} onClose={() => setViewing(null)} onPlaying={onPlaying} />}
+    </section>
+  );
+}

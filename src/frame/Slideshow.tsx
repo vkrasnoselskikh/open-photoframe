@@ -11,7 +11,7 @@ import { useSwipe } from './useSwipe';
 export type Screen = 'show' | 'library' | 'ask' | 'add' | 'settings';
 const HIDE_CONTROLS_MS = 15_000;
 
-export function Slideshow({ playlist, title, go, gear }: { playlist: Media[]; title?: string; go: (s: Screen) => void; gear?: React.ReactNode }) {
+export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Media[]; title?: string; go: (s: Screen) => void; onLoop?: () => void; gear?: React.ReactNode }) {
   const now = useApp(s => s.world.now);
   const seconds = useApp(s => s.frame.settings.secondsPerPhoto);
   const drive = useApp(s => s.frame.drive);
@@ -27,6 +27,7 @@ export function Slideshow({ playlist, title, go, gear }: { playlist: Media[]; ti
     // Пока показывали старое, пришло новое – оно идёт следующим.
     const fresh = by > 0 && playlist[0].id !== newest.current;
     newest.current = playlist[0].id;
+    if (!fresh && onLoop && index + by >= playlist.length) return onLoop();
     setCurrentId(playlist[fresh ? 0 : (index + by + playlist.length) % playlist.length].id);
   };
 

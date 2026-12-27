@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
-import { isNight, showPlaylist } from '../domain/selectors';
+import { isNight, showPlaylist, visibleGreeting } from '../domain/selectors';
 import { openDevice } from '../services/device';
-import { useApp } from '../store/store';
+import type { Id, Media } from '../domain/types';
+import { useApp, useDispatch } from '../store/store';
+import { GreetingCard } from './Greeting';
+import { Library } from './Library';
+import { VideoScreen } from './VideoView';
 import { AddPhotos, type Busy, type Usb } from './AddPhotos';
 import { Slideshow, type Screen } from './Slideshow';
 import { useIdle } from './useIdle';
@@ -18,8 +22,12 @@ export function FrameApp() {
   const [awake, setAwake] = useState(false);
   const [usb, setUsb] = useState<Usb | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
-  const home = () => { setScreen('show'); setAwake(false); setUsb(null); setBusy(null); };
-  useIdle(busy === 'wait' ? WAIT_IDLE_MS : IDLE_MS, (screen !== 'show' || awake) && busy !== 'copy', home);
+  const [album, setAlbum] = useState<{ title: string; ids: Id[] } | null>(null);
+  const [video, setVideo] = useState<Id | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const dispatch = useDispatch();
+  const home = () => { setScreen('show'); setAlbum(null); setVideo(null); setPlaying(false); setAwake(false); setUsb(null); setBusy(null); };
+  useIdle(busy === 'wait' ? WAIT_IDLE_MS : IDLE_MS, (screen !== 'show' || awake || video !== null) && busy !== 'copy' && !playing, home);
 
   useEffect(() => {
     const device = openDevice();
@@ -27,15 +35,28 @@ export function FrameApp() {
     return device.close;
   }, []);
 
+  const greeting = visibleGreeting(frame, now);
   if (isNight(frame.settings.night, now) && screen === 'show' && !awake) {
     return <div className="frame night" data-testid="night" onPointerDown={() => setAwake(true)} />;
   }
-  const playlist = showPlaylist(frame);
-  const empty = playlist.length === 0;
+  const fresh = showPlaylist(frame);
+  const empty = fresh.length === 0;
+  const chosen = album ? album.ids.flatMap(id => frame.media.find(m => m.id === id) ?? []) : [];
+  const watch = (title: string, media: Media[]) => { setAlbum({ title, ids: media.map(m => m.id) }); setScreen('show'); };
+  const film = frame.media.find(m => m.id === video);
   return (
     <main className="frame">
-      {screen === 'show' && !empty && <Slideshow playlist={playlist} go={setScreen} />}
+      {screen === 'show' && !empty && (chosen.length
+        ? <Slideshow key={album!.title} title={album!.title} playlist={chosen} go={setScreen} onLoop={() => setAlbum(null)} />
+        : <Slideshow key="fresh" playlist={fresh} go={setScreen} />)}
+      {screen === 'library' && <Library onClose={home} onWatch={watch} onPlaying={setPlaying} />}
       {(screen === 'add' || (screen === 'show' && empty)) && <AddPhotos usb={usb} onUsb={setUsb} onBusy={setBusy} onOpen={() => setScreen('add')} onClose={empty ? null : home} />}
+      {film && <VideoScreen media={film} onPlaying={setPlaying} onClose={() => { setVideo(null); setPlaying(false); }} />}
+      {greeting && !film && busy === null && !playing && (
+        <GreetingCard from={greeting.from}
+          onWatch={() => { dispatch({ type: 'setGreeting', id: greeting.id, status: 'seen' }); setVideo(greeting.mediaId); }}
+          onLater={() => dispatch({ type: 'setGreeting', id: greeting.id, status: 'later' })} />
+      )}
     </main>
   );
 }

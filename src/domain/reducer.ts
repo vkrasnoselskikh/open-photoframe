@@ -81,7 +81,11 @@ export function reducer(s: AppState, a: Action): AppState {
     case 'finishOnboarding': return frame({ onboarded: true });
     case 'addMedia': return { ...s, frame: addMedia(s.frame, a.media) };
     case 'addCloudMedia': return sync({ ...s, world: { ...s.world, cloud: [...s.world.cloud, ...a.media] } });
-    case 'namePerson': return frame({ people: s.frame.people.map(p => (p.id === a.id ? { ...p, name: a.name.trim() || null } : p)) });
+    case 'namePerson': {
+      const person = { id: a.id, name: a.name.trim() || null };
+      const known = s.frame.people.some(p => p.id === a.id);
+      return frame({ people: known ? s.frame.people.map(p => (p.id === a.id ? person : p)) : [...s.frame.people, person] });
+    }
     case 'tagPerson': return frame({
       media: s.frame.media.map(m => (m.id === a.mediaId && !m.personIds.includes(a.personId) ? { ...m, personIds: [...m.personIds, a.personId] } : m)),
     });
