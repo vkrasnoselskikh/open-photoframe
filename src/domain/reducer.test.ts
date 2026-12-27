@@ -33,6 +33,12 @@ describe('медиатека', () => {
   });
 });
 
+it('имя из двух слов можно набирать по буквам, пустое имя – снова «Кто это?»', () => {
+  const type = (name: string) => run(start(), { type: 'namePerson', id: 'v', name }).frame.people[0].name;
+  expect(type('Дедушка ')).toBe('Дедушка ');
+  expect(type('  ')).toBeNull();
+});
+
 describe('настройки из двух мест', () => {
   it('в сети изменение из кабинета применяется сразу', () => {
     const s = run(bound(), { type: 'changeSettings', from: 'portal', patch: { secondsPerPhoto: 30 } });

@@ -5,9 +5,11 @@ import type { Id, Media } from '../domain/types';
 import { useApp, useDispatch } from '../store/store';
 import { Ask } from './Ask';
 import { GreetingCard } from './Greeting';
+import { Gear } from './Gear';
 import { Library } from './Library';
 import { VideoScreen } from './VideoView';
 import { AddPhotos, type Busy, type Usb } from './AddPhotos';
+import { Settings } from './Settings';
 import { Slideshow, type Screen } from './Slideshow';
 import { useIdle } from './useIdle';
 import './frame.css';
@@ -45,14 +47,16 @@ export function FrameApp() {
   const chosen = album ? album.ids.flatMap(id => frame.media.find(m => m.id === id) ?? []) : [];
   const watch = (title: string, media: Media[]) => { setAlbum({ title, ids: media.map(m => m.id) }); setScreen('show'); };
   const film = frame.media.find(m => m.id === video);
+  const gear = <Gear onOpen={() => setScreen('settings')} />;
   return (
     <main className="frame">
       {screen === 'show' && !empty && (chosen.length
-        ? <Slideshow key={album!.title} title={album!.title} playlist={chosen} go={setScreen} onLoop={() => setAlbum(null)} />
-        : <Slideshow key="fresh" playlist={fresh} go={setScreen} />)}
+        ? <Slideshow key={album!.title} title={album!.title} playlist={chosen} go={setScreen} gear={gear} onLoop={() => setAlbum(null)} />
+        : <Slideshow key="fresh" playlist={fresh} go={setScreen} gear={gear} />)}
       {screen === 'library' && <Library onClose={home} onWatch={watch} onPlaying={setPlaying} />}
       {screen === 'ask' && <Ask onClose={home} onWatch={watch} onPlaying={setPlaying} />}
-      {(screen === 'add' || (screen === 'show' && empty)) && <AddPhotos usb={usb} onUsb={setUsb} onBusy={setBusy} onOpen={() => setScreen('add')} onClose={empty ? null : home} />}
+      {screen === 'settings' && <Settings onClose={home} />}
+      {(screen === 'add' || (screen === 'show' && empty)) && <AddPhotos usb={usb} onUsb={setUsb} onBusy={setBusy} onOpen={() => setScreen('add')} onClose={empty ? null : home} gear={gear} />}
       {film && <VideoScreen media={film} onPlaying={setPlaying} onClose={() => { setVideo(null); setPlaying(false); }} />}
       {greeting && !film && busy === null && !playing && (
         <GreetingCard from={greeting.from}

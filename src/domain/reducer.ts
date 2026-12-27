@@ -82,7 +82,7 @@ export function reducer(s: AppState, a: Action): AppState {
     case 'addMedia': return { ...s, frame: addMedia(s.frame, a.media) };
     case 'addCloudMedia': return sync({ ...s, world: { ...s.world, cloud: [...s.world.cloud, ...a.media] } });
     case 'namePerson': {
-      const person = { id: a.id, name: a.name.trim() || null };
+      const person = { id: a.id, name: a.name.trim() ? a.name.trimStart() : null };
       const known = s.frame.people.some(p => p.id === a.id);
       return frame({ people: known ? s.frame.people.map(p => (p.id === a.id ? person : p)) : [...s.frame.people, person] });
     }
