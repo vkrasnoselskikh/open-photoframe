@@ -194,3 +194,8 @@
   .pin { display: grid; grid-template-columns: auto auto; column-gap: 2.5em; justify-items: center; }
   .pin .keys { grid-area: 1 / 2 / 5 / 3; }
 }
+/* В настройках подсказки идут под строками: круги уходят вниз, чтобы не мешать читать. */
+@media (max-width: 600px) and (min-height: 501px) {
+  .decor.on-settings .sun { --y: 92%; }
+  .decor.on-settings .ring:not(.thin) { --y: 88%; }
+}
