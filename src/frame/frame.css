@@ -43,11 +43,11 @@
 
 .decor { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .disc { position: absolute; border-radius: 50%; width: var(--d); height: var(--d); left: var(--x); top: var(--y); translate: -50% -50%; transition: left 0.7s ease, top 0.7s ease, width 0.7s ease, height 0.7s ease; }
-.disc.sun { background: var(--coral); --d: 62vmin; --x: 100%; --y: 34%; }
-.disc.ring { border: 1.5px solid var(--coral); --d: 58vmin; --x: 78%; --y: 46%; }
+.disc.sun { overflow: hidden; color: var(--coral); opacity: 0.6; --d: 62vmin; --x: 100%; --y: 34%; }
+.disc.ring { border: 1.5px solid rgb(238 99 90 / 0.6); --d: 58vmin; --x: 78%; --y: 46%; }
 .disc.ring.thin { border-color: var(--paper); opacity: 0.55; --d: 26vmin; --x: 96%; --y: 58%; }
 .disc.wave { overflow: hidden; color: var(--dim); opacity: 0.45; --d: 30vmin; --x: 6%; --y: 96%; }
-.wave svg { width: 100%; height: 100%; display: block; }
+.disc svg { width: 100%; height: 100%; display: block; }
 .on-show .sun, .on-add .sun { --d: 88vmin; --x: 92%; --y: 92%; }
 .on-show .ring, .on-add .ring { --d: 74vmin; --x: 62%; --y: 88%; }
 .on-show .thin, .on-add .thin { --d: 34vmin; --x: 84%; --y: 70%; }
