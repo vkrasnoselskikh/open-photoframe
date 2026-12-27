@@ -1,0 +1,47 @@
+import { day, addDays } from './dates';
+import type { QueryContext } from './query-ru';
+import type { FrameState, Greeting, Media } from './types';
+
+export const newestFirst = (media: Media[]) => [...media].sort((a, b) => (b.takenAt ?? '').localeCompare(a.takenAt ?? ''));
+
+const isDue = (g: Greeting, now: string) => g.showOn === null || g.showOn <= day(now);
+
+/** Всё, кроме видео из поздравлений, чей день ещё не наступил. */
+export function visibleMedia(f: FrameState, now: string): Media[] {
+  const hidden = new Set(f.greetings.filter(g => !isDue(g, now)).map(g => g.mediaId));
+  return f.media.filter(m => !hidden.has(m.id));
+}
+
+export const visibleVideos = (f: FrameState, now: string) => newestFirst(visibleMedia(f, now).filter(m => m.kind === 'video'));
+
+export const visibleGreeting = (f: FrameState, now: string): Greeting | null =>
+  f.greetings.find(g => g.status === 'new' && isDue(g, now)) ?? null;
+
+export function showPlaylist(f: FrameState): Media[] {
+  const photos = newestFirst(f.media.filter(m => m.kind === 'photo'));
+  const chosen = photos.filter(m => f.settings.personId && m.personIds.includes(f.settings.personId));
+  return chosen.length ? chosen : photos;
+}
+
+export function storage(f: FrameState) {
+  const used = f.media.reduce((sum, m) => sum + m.bytes, 0);
+  const free = Math.max(0, f.capacityBytes - used);
+  return { used, free, low: free < f.capacityBytes * 0.1 };
+}
+
+export function queryContext(f: FrameState, now: string): QueryContext {
+  const media = visibleMedia(f, now);
+  const unique = (xs: string[]) => [...new Set(xs)];
+  return { people: f.people, places: unique(media.flatMap(m => m.place ?? [])), topics: unique(media.flatMap(m => m.topics)), albums: f.albums, now };
+}
+
+const MONTHS_OF = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+
+export function relativeDay(iso: string, now: string): string {
+  const d = day(iso);
+  const today = day(now);
+  if (d === today) return 'сегодня';
+  if (d === addDays(today, -1)) return 'вчера';
+  const text = `${Number(d.slice(8))} ${MONTHS_OF[Number(d.slice(5, 7)) - 1]}`;
+  return d.slice(0, 4) === today.slice(0, 4) ? text : `${text} ${d.slice(0, 4)}`;
+}
