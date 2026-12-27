@@ -214,3 +214,37 @@ test('удалённое фото не возвращается после пе�
   await page.getByRole('button', { name: 'Альбомы' }).click();
   await expect(page.getByTestId('tile')).toHaveCount(1);
 });
+
+for (const [name, width, height] of [['телефон', 360, 640], ['телефон лёжа', 740, 360], ['планшет', 1280, 800]] as const) {
+  test(`${name}: всё помещается, фото из пролистанного альбома открывается на весь экран`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(site.url);
+    /** Кнопки, которые вылезли за край или в которых не поместилась подпись. */
+    const broken = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.frame button, .frame h1')].filter(e => {
+      const r = e.getBoundingClientRect();
+      return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 2);
+    }).map(e => e.getAttribute('aria-label') ?? e.textContent));
+    expect(await broken()).toEqual([]);
+    await addPhotos(page, ...Array.from({ length: 24 }, (_, i) => `hsl(${i * 15} 80% 50%)`));
+    await page.getByTestId('show').click({ position: { x: 150, y: 100 } });
+    expect(await broken()).toEqual([]);
+    const ask = await page.getByRole('button', { name: 'Попросить' }).boundingBox();
+    expect(ask!.y + ask!.height).toBeLessThanOrEqual(height);
+    await page.getByRole('button', { name: 'Альбомы' }).click();
+    expect(await broken()).toEqual([]);
+    await page.getByTestId('tile').last().click();
+    expect(await broken()).toEqual([]);
+    expect(await page.getByTestId('viewer').boundingBox()).toEqual({ x: 0, y: 0, width, height });
+    await page.getByRole('button', { name: 'Отметить человека' }).click();
+    expect(await broken()).toEqual([]);
+    await page.getByRole('button', { name: 'Отмена' }).click();
+    await page.getByRole('button', { name: 'Закрыть' }).click();
+    await page.getByRole('button', { name: 'Назад' }).click();
+    await page.getByTestId('show').click({ position: { x: 150, y: 100 } });
+    await page.getByRole('button', { name: 'Настройки' }).click();
+    expect(await broken()).toEqual([]);
+    await page.getByRole('button', { name: /^PIN/ }).click();
+    await page.getByRole('switch').click();
+    expect(await broken()).toEqual([]);
+  });
+}
