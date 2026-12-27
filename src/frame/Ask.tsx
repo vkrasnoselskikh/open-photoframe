@@ -17,7 +17,8 @@ interface Props { onClose: () => void; onWatch: (title: string, media: Media[]) 
 export function Ask({ onClose, onWatch, onPlaying, llm }: Props) {
   const frame = useApp(s => s.frame);
   const now = useApp(s => s.world.now);
-  const hardware = useApp(s => s.world.llm);
+  const chosen = useApp(s => s.world.llm);
+  const online = useApp(s => s.world.online);
   const kiosk = useKiosk();
   const dispatch = useDispatch();
   const [text, setText] = useState('');
@@ -44,7 +45,7 @@ export function Ask({ onClose, onWatch, onPlaying, llm }: Props) {
     // Сначала мгновенный простой поиск, затем уточнение моделью.
     const simple = parseQuery(q, ctx);
     setFound(simple ? applyFilter(media, ctx.albums, simple) : []);
-    const model = llm ?? (kiosk ? null : demoLlm(hardware));
+    const model = llm ?? (kiosk ? null : demoLlm(chosen, online));
     setRefining(model !== null);
     if (!model) return;
     const timer = setTimeout(() => mine.abort(), LLM_TIMEOUT_MS);

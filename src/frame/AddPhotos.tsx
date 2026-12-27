@@ -34,23 +34,25 @@ export function AddPhotos({ usb, onUsb, onBusy, onOpen, onClose, gear, onVideos,
   if (usb) return <UsbCopy key={usb.demo ? 'demo' : `${usb.from}-${usb.files.length}`} usb={usb} onBusy={onBusy} onBack={back} onDone={() => { back(); (onClose ?? onVideos)?.(); }} decode={decode} put={put} />;
 
   if (step !== 'ways') {
-    const titles = { usb: t.add.usbWait, share: t.add.shareTitle, phone: t.add.phoneTitle, bluetooth: t.add.bluetoothTitle, cloud: t.add.cloudTitle };
+    const titles = { usb: t.add.usbWait, share: t.add.shareTitle, phone: t.add.phoneTitle, bluetooth: t.add.bluetoothTitle, cloud: kiosk ? t.add.fromCloudTitle : t.add.cloudTitle };
     return (
       <section className="page">
         <header className="page-head"><button aria-label={t.common.back} onClick={back}><Icon name="back" /></button><h1>{titles[step]}</h1></header>
-        <div className="center">
+        <div className="center"><div className="card">
           {step === 'usb' && <><Icon name="usb" /><p>{kiosk ? t.add.usbPickHint : t.add.usbWaitHint}</p><FolderButton onFiles={files => onUsb({ files })} onPicking={on => onBusy(on ? 'pick' : null)} /></>}
           {step === 'share' && <><Icon name="share" /><Steps items={t.add.shareSteps} /><p className="quiet">{t.add.shareNote}</p></>}
           {step === 'phone' && <><div className="row"><Qr text={`${location.origin}${BASE}debug/send`} /><Steps items={t.add.phoneSteps} /></div><a className="quiet" href={`${BASE}debug/send`} target="_blank" rel="noreferrer">{t.add.phoneLink}</a><Received source="phone" onWatch={onClose} /></>}
           {step === 'bluetooth' && <><Steps items={t.add.bluetoothSteps(name)} /><Received source="bluetooth" onWatch={onClose} /></>}
-          {step === 'cloud' && <><BindCode /><a className="quiet" href={`${BASE}debug/portal`} target="_blank" rel="noreferrer">{t.add.portalLink}</a></>}
-        </div>
+          {step === 'cloud' && kiosk && <><Icon name="cloud" /><Steps items={t.add.fromCloudSteps} /><p className="quiet">{t.add.fromCloudNote}</p></>}
+          {step === 'cloud' && !kiosk && <><BindCode /><a className="quiet" href={`${BASE}debug/portal`} target="_blank" rel="noreferrer">{t.add.portalLink}</a></>}
+        </div></div>
       </section>
     );
   }
 
   const ways: [Step | 'airdrop' | 'files', IconName, string, string][] = kiosk ? [
     ['usb', 'usb', t.add.usb, t.add.usbHint], ['files', 'files', t.add.files, t.add.filesHint], ['share', 'share', t.add.share, t.add.shareHint],
+    ['cloud', 'cloud', t.add.fromCloud, t.add.fromCloudHint],
   ] : [
     ['usb', 'usb', t.add.usb, t.add.usbHint], ['phone', 'phone', t.add.phone, t.add.phoneHint], ['bluetooth', 'bluetooth', t.add.bluetooth, t.add.bluetoothHint],
     ['cloud', 'cloud', t.add.cloud, t.add.cloudHint], ['airdrop', 'airdrop', t.add.airdrop, t.add.airdropHint],
@@ -66,7 +68,7 @@ export function AddPhotos({ usb, onUsb, onBusy, onOpen, onClose, gear, onVideos,
       </header>
       <div className="ways">
         {ways.map(([id, icon, title, hint]) => (
-          <button key={id} className="way" disabled={id === 'airdrop'} onClick={() => { if (id === 'files') openPicker(files.current!, on => onBusy(on ? 'pick' : null)); else if (id !== 'airdrop') go(id); }}><Icon name={icon} />{title} <small>{hint}</small><Icon name="next" /></button>
+          <button key={id} className="way" disabled={id === 'airdrop'} onClick={() => { if (id === 'files') openPicker(files.current!, on => onBusy(on ? 'pick' : null)); else if (id !== 'airdrop') go(id); }}><Icon name={icon} />{title} <small>{hint}</small>{kiosk && id === 'cloud' && <span className="soon">{t.common.soon}</span>}<Icon name="next" /></button>
         ))}
       </div>
       {kiosk && <input ref={files} type="file" multiple hidden accept="image/*,video/*" onChange={e => { const picked = pick(e.target.files ?? []); e.target.value = ''; onBusy(null); if (picked.length) { onOpen(); onUsb({ files: picked, from: 'files' }); } }} />}
@@ -76,7 +78,7 @@ export function AddPhotos({ usb, onUsb, onBusy, onOpen, onClose, gear, onVideos,
   );
 }
 
-const Steps = ({ items }: { items: string[] }) => <ol style={{ textAlign: 'left' }}>{items.map(x => <li key={x}>{x}</li>)}</ol>;
+const Steps = ({ items }: { items: string[] }) => <ol className="steps">{items.map(x => <li key={x}>{x}</li>)}</ol>;
 
 /** Сколько фото пришло с тех пор, как открыли этот экран. */
 function Received({ source, onWatch }: { source: string; onWatch: (() => void) | null }) {

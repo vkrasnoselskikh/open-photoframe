@@ -15,10 +15,18 @@ const nop = () => {};
 const kiosk = { kiosk: true };
 const buttons = () => screen.getAllByRole('button').map(b => b.textContent);
 
-it('на рамке только те способы добавить фото, которые работают', () => {
+it('на рамке видно и облако, но с пометкой «скоро» и без выдуманного кода', () => {
   renderApp(<FrameApp />, kiosk);
+  expect(screen.getAllByText('скоро')).toHaveLength(1);
   const ways = [...document.querySelectorAll('.way')].map(w => w.firstElementChild!.nextSibling!.textContent);
-  expect(ways).toEqual(['Флешка', 'Выбрать файлы', 'Поделиться']);
+  expect(ways).toEqual(['Флешка', 'Выбрать файлы', 'Поделиться', 'Из облака']);
+  fireEvent.click(screen.getByRole('button', { name: /Из облака.*скоро/ }));
+  expect(screen.getByRole('heading', { name: 'Фото из облака' })).toBeInTheDocument();
+  expect(screen.getByText(/ещё не готово/)).toBeInTheDocument();
+  expect(document.querySelector('.code')).toBeNull();
+  expect(screen.queryByRole('link')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Назад' }));
+  expect(screen.getByRole('heading', { name: 'Добавьте фото' })).toBeInTheDocument();
 });
 
 it('«Выбрать файлы» сразу открывает выбор, а не папку', async () => {
@@ -50,7 +58,7 @@ it('запрос: клавиатура и мгновенный ответ, бе�
   expect(screen.queryByRole('button', { name: 'Сказать' })).toBeNull();
 });
 
-it('в настройках нет кабинета и умных подборок, есть правда о хранилище', async () => {
+it('в настройках подключения честно помечены «скоро», есть правда о хранилище', async () => {
   vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { storageBuckets: {
     open: async () => ({ indexedDB, estimate: async () => ({ usage: 95e8, quota: 1e10 }), persisted: async () => false }),
   } }));
@@ -59,8 +67,11 @@ it('в настройках нет кабинета и умных подборо
   try {
     renderApp(<Settings onClose={nop} onWatch={nop} onPlaying={nop} />, kiosk);
     expect(await screen.findByText('Мало места')).toBeInTheDocument();
-    expect(screen.queryByText('Кабинет и облака')).toBeNull();
-    expect(screen.queryByText('Умные подборки')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Подключения.*скоро/ }));
+    expect(screen.getByText('Google Drive').parentElement).toHaveTextContent('скоро');
+    expect(screen.getByText('Модель для поиска').parentElement).toHaveTextContent('скоро');
+    expect(document.querySelector('.code')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Назад' }));
     fireEvent.click(screen.getByRole('button', { name: /^Память/ }));
     expect(await screen.findByText('Занято 9,5 ГБ из 10 ГБ')).toBeInTheDocument();
     expect(screen.getByText('Осталось мало места')).toBeInTheDocument();

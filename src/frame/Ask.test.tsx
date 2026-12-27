@@ -4,33 +4,39 @@ import { demoPhotos } from '../demo/photos';
 import type { Llm } from '../services/types';
 import { renderApp } from '../test/render';
 import { Ask } from './Ask';
-import type { LocalLlm } from '../domain/types';
+import type { LlmId } from '../domain/types';
 
 const NOW = '2026-12-27T12:00:00';
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 beforeEach(() => { vi.useFakeTimers({ now: new Date(NOW) }); });
 afterEach(() => { vi.useRealTimers(); });
 
-const setup = (o: { llm?: LocalLlm; online?: boolean; custom?: Llm } = {}) => {
+const setup = (o: { llm?: LlmId; online?: boolean; custom?: Llm } = {}) => {
   const onWatch = vi.fn();
   const app = renderApp(<Ask onClose={() => {}} onWatch={onWatch} onPlaying={() => {}} llm={o.custom} />);
   act(() => app.dispatch({ type: 'addMedia', media: demoPhotos(NOW) }));
   act(() => app.dispatch({ type: 'namePerson', id: 'misha', name: 'Миша' }));
-  act(() => app.dispatch({ type: 'setWorld', patch: { llm: o.llm ?? 'fast', online: o.online ?? true } }));
+  act(() => app.dispatch({ type: 'setWorld', patch: { llm: o.llm ?? 'gpt-6-luna', online: o.online ?? true } }));
   return { app, onWatch };
 };
 const ask = (q: string) => { fireEvent.change(screen.getByRole('textbox', { name: 'Что найти' }), { target: { value: q } }); fireEvent.click(screen.getByRole('button', { name: 'Найти' })); };
 const count = () => screen.getAllByTestId('tile').length;
 
 describe('подборка', () => {
-  it('результат сразу, потом уточнение; без интернета и аккаунта', async () => {
-    setup({ online: false });
+  it('результат сразу, потом уточнение', async () => {
+    setup();
     ask('собери нашу свадьбу');
     expect(count()).toBe(4);
     expect(screen.getByText('Уточняю…')).toBeInTheDocument();
     await wait(2100);
     expect(screen.queryByText('Уточняю…')).toBeNull();
     expect(count()).toBe(4);
+  });
+  it('без интернета модель не ждём: остаётся простой поиск', () => {
+    setup({ online: false });
+    ask('собери нашу свадьбу');
+    expect(count()).toBe(4);
+    expect(screen.queryByText('Уточняю…')).toBeNull();
   });
   it('простой поиск не понял, модель поняла; «не нашлось» раньше времени не показываем', async () => {
     setup();

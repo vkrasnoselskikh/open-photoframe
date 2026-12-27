@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { demoPhotos, demoUsb, demoVideo, newDemoPhotos } from '../demo/photos';
 import { day } from '../domain/dates';
-import type { LocalLlm, World } from '../domain/types';
+import type { LlmId, World } from '../domain/types';
 import { FolderButton } from '../frame/AddPhotos';
+import { MODELS } from '../services/model';
 import { openDevice, type Device } from '../services/device';
 import { clearBlobs } from '../store/blobs';
 import { useApp, useDispatch } from '../store/store';
@@ -52,7 +53,7 @@ export function DebugPanel() {
       <div className="group">
         <label>{t.debug.date}<input type="date" value={day(world.now)} onChange={e => pickDate(e.target.value)} /></label>
         {world.clockOffset !== 0 && <button onClick={() => set({ clockOffset: 0 })}>{t.debug.today}</button>}
-        <label>{t.debug.llm}<select value={world.llm} onChange={e => set({ llm: e.target.value as LocalLlm })}>{(['fast', 'slow', 'none'] as const).map(k => <option key={k} value={k}>{t.debug.llms[k]}</option>)}</select></label>
+        <label>{t.debug.llm}<select value={world.llm} onChange={e => set({ llm: e.target.value as LlmId })}>{Object.entries(MODELS).map(([id, m]) => <option key={id} value={id}>{m.name}, {m.vendor}</option>)}<option value="none">{t.settings.noModel}</option></select></label>
         <label>{t.debug.screen}<select value={world.screen} onChange={e => set({ screen: Number(e.target.value) as World['screen'] })}>{[8, 11, 13].map(n => <option key={n} value={n}>{n}″</option>)}</select></label>
         <label className="tick"><input type="checkbox" checked={world.portrait} onChange={e => set({ portrait: e.target.checked })} />{t.debug.rotate}</label>
         <label className="tick"><input type="checkbox" disabled={used === 0} checked={capacity !== NORMAL_CAPACITY} onChange={e => dispatch({ type: 'setCapacity', bytes: e.target.checked ? Math.round(used / FULL_RATIO) : NORMAL_CAPACITY })} />{t.debug.full}</label>

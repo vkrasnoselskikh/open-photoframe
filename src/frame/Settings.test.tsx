@@ -71,11 +71,31 @@ describe('разделы настроек', () => {
     page(/^Назад$/);
     expect(button(/^Ночной режим/)).toHaveTextContent('22:30 – 07:00');
   });
-  it('людей можно подписать', () => {
+  it('людей в настройках нет: их подписывают в альбомах', () => {
+    open();
+    expect(screen.queryByRole('button', { name: /^Люди/ })).toBeNull();
+  });
+  it('дату и место на фото можно убрать по отдельности', () => {
     const app = open();
-    page(/^Люди/);
-    fireEvent.change(screen.getAllByLabelText('Имя')[0], { target: { value: 'Миша' } });
-    expect(app.get().frame.people[0].name).toBe('Миша');
+    const first = { ...demoPhotos(NOW)[0], id: 'k', hash: 'k', takenAt: '2026-05-09T10:00:00', place: 'Кемер', country: 'Турция' };
+    act(() => app.dispatch({ type: 'deleteMedia', ids: app.get().frame.media.map(m => m.id) }));
+    act(() => app.dispatch({ type: 'addMedia', media: [first] }));
+    page(/^Показ фото/);
+    const date = screen.getByRole('switch', { name: 'Дата' }), place = screen.getByRole('switch', { name: 'Место' });
+    expect(date).toBeChecked();
+    expect(place).toBeChecked();
+    fireEvent.click(date);
+    page(/^Назад$/); page(/^Назад$/);
+    expect(document.querySelector('.caption')).toHaveTextContent(/^Кемер, Турция$/);
+    fireEvent.click(screen.getByTestId('show')); enter(); page(/^Показ фото/);
+    fireEvent.click(screen.getByRole('switch', { name: 'Дата' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Место' }));
+    page(/^Назад$/); page(/^Назад$/);
+    expect(document.querySelector('.caption')).toHaveTextContent(/^вчера$/);
+    fireEvent.click(screen.getByTestId('show')); enter(); page(/^Показ фото/);
+    fireEvent.click(screen.getByRole('switch', { name: 'Дата' }));
+    page(/^Назад$/); page(/^Назад$/);
+    expect(document.querySelector('.caption')).toBeNull();
   });
   it('можно задать и убрать PIN', () => {
     const app = open();
@@ -86,11 +106,12 @@ describe('разделы настроек', () => {
     fireEvent.click(screen.getByRole('switch'));
     expect(app.get().frame.settings.pin).toBeNull();
   });
-  it.each([['fast', 'Работают на рамке, без интернета'], ['slow', 'Работают медленно, без интернета'], ['none', /не потянет/]] as const)('умные подборки: %s', (llm, text) => {
+  it.each([['gpt-6-luna', 'GPT-6 Luna'], ['gemma4:e4b', 'Gemma 4 E4B'], ['none', 'Не выбрана']] as const)('подключения: модель %s называется как у вендора', (llm, name) => {
     const app = open();
     act(() => app.dispatch({ type: 'setWorld', patch: { llm } }));
-    page(/^Умные подборки/);
-    expect(screen.getByText(text)).toBeInTheDocument();
+    page(/^Подключения/);
+    expect(screen.getByText('Модель для поиска').parentElement).toHaveTextContent(name);
+    expect(screen.getByText('Google Drive').parentElement).toHaveTextContent('Не подключён');
   });
   it('о нехватке места видно сразу в списке разделов', () => {
     const app = open();

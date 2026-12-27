@@ -1,7 +1,7 @@
 export type Id = string;
 
-/** Какая модель помещается на планшет: от этого зависит скорость подборок. */
-export type LocalLlm = 'fast' | 'slow' | 'none';
+/** Модель, которая переводит фразу в запрос. Работает на сервере; в прототипе её ответ имитируется. */
+export type LlmId = 'gpt-6-luna' | 'gemini-3.5-flash-lite' | 'claude-haiku-5-5' | 'gemma4:e4b' | 'none';
 
 export interface Media {
   id: Id;
@@ -35,6 +35,9 @@ export interface FrameSettings {
   /** Пустой список – все папки. */
   folders: string[];
   secondsPerPhoto: number;
+  /** Что подписывать на фото. */
+  showDate: boolean;
+  showPlace: boolean;
   night: { on: boolean; from: string; to: string };
   pin: string | null;
 }
@@ -73,7 +76,7 @@ export interface World {
   /** Сдвиг «сегодня» относительно настоящих часов, мс. */
   clockOffset: number;
   online: boolean;
-  llm: LocalLlm;
+  llm: LlmId;
   screen: 8 | 11 | 13;
   portrait: boolean;
   cloud: Media[];

@@ -94,8 +94,7 @@ test('4. поздравление с датой скрыто до своего �
 test('5. подборка сразу и уточнение потом: медленная модель и без модели', async ({ page }) => {
   const app = await open(page);
   await usb(app);
-  await app.panel.getByLabel('Интернет рамки').uncheck();
-  await app.panel.getByLabel('Модель на планшете').selectOption('slow');
+  await app.panel.getByLabel('Модель для поиска').selectOption('Gemma 4 E4B, Google');
   await controls(app, 'Найти');
   const ask = async () => { await app.frame.getByRole('textbox').fill('собери нашу свадьбу'); await app.frame.getByRole('button', { name: 'Найти' }).click(); };
   await ask();
@@ -103,7 +102,7 @@ test('5. подборка сразу и уточнение потом: медл�
   await expect(app.frame.getByText('Уточняю…')).toBeVisible();
   await expect(app.frame.getByText('Уточняю…')).toBeHidden({ timeout: 15_000 });
   await expect(app.frame.getByText('Нашлось: 4 фото')).toBeVisible();
-  await app.panel.getByLabel('Модель на планшете').selectOption('none');
+  await app.panel.getByLabel('Модель для поиска').selectOption('none');
   await ask();
   await expect(app.frame.getByText('Нашлось: 4 фото')).toBeVisible();
   await expect(app.frame.getByText('Уточняю…')).toHaveCount(0);

@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Face } from '../demo/Face';
 import { storage } from '../domain/selectors';
 import type { FrameSettings, Media } from '../domain/types';
 import { useInstall } from '../kiosk/install';
+import { MODELS } from '../services/model';
 import { keepForever, space } from '../store/blobs';
 import { useApp, useDispatch, useKiosk } from '../store/store';
 import { t } from '../text/ru';
@@ -12,7 +12,7 @@ import { Library } from './Library';
 import { PinPad } from './PinPad';
 
 const SPEEDS = [5, 10, 30, 60, 300];
-type Page = 'show' | 'night' | 'people' | 'storage' | 'pin' | 'smart' | 'cloud';
+type Page = 'show' | 'night' | 'storage' | 'pin' | 'links';
 interface Props { onClose: () => void; onWatch: (title: string, media: Media[]) => void; onPlaying: (p: boolean) => void }
 
 /** Группа строк, как в настройках телефона: заголовок сверху, пояснение снизу. */
@@ -21,6 +21,9 @@ function Group({ title, note, children }: { title?: string; note?: ReactNode; ch
 }
 function Row({ icon, label, value, warn, onClick }: { icon?: IconName; label: string; value?: string; warn?: boolean; onClick: () => void }) {
   return <button className="line" onClick={onClick}>{icon && <span className="line-icon"><Icon name={icon} /></span>}<span className="grow">{label}</span>{value && <span className={warn ? 'warn' : 'quiet'}>{value}</span>}<Icon name="next" /></button>;
+}
+function Fact({ label, value }: { label: string; value: string }) {
+  return <div className="line"><span className="grow">{label}</span><span className="quiet">{value}</span></div>;
 }
 function Switch({ label, on, onClick }: { label: string; on: boolean; onClick: () => void }) {
   return <button className="line" role="switch" aria-checked={on} onClick={onClick}><span className="grow">{label}</span><span className="switch" /></button>;
@@ -73,14 +76,11 @@ export function Settings({ onClose, onWatch, onPlaying }: Props) {
         ...frame.people.flatMap(p => (p.name ? [{ id: p.id, label: p.name, on: settings.personId === p.id, pick: () => change({ personId: p.id }) }] : [])),
       ]} />
       <Choice title={t.settings.speed} options={SPEEDS.map(s => ({ id: String(s), label: t.settings.every(s), on: settings.secondsPerPhoto === s, pick: () => change({ secondsPerPhoto: s }) }))} />
+      <Group title={t.settings.caption}>{(['showDate', 'showPlace'] as const).map(k => <Switch key={k} label={t.settings[k]} on={settings[k]} onClick={() => change({ [k]: !settings[k] })} />)}</Group>
     </>,
     night: () => <Group note={t.settings.nightHint}>
       <Switch label={t.settings.nightSwitch} on={night.on} onClick={() => change({ night: { ...night, on: !night.on } })} />
       {night.on && (['from', 'to'] as const).map(k => <label key={k} className="line"><span className="grow">{t.settings[k]}</span><input type="time" value={night[k]} onChange={e => e.target.value && change({ night: { ...night, [k]: e.target.value } })} /></label>)}
-    </Group>,
-    people: () => <Group note={frame.people.length ? kiosk ? t.settings.namesByHand : t.settings.namesHint : undefined}>
-      {frame.people.map(p => <label key={p.id} className="line"><Face person={p} small /><input aria-label={t.settings.nameFor} placeholder={t.common.whoIsIt} value={p.name ?? ''} maxLength={40} onChange={e => dispatch({ type: 'namePerson', id: p.id, name: e.target.value })} /></label>)}
-      {!frame.people.length && <p className="line quiet">{kiosk ? t.library.peopleByHand : t.library.peopleHint}</p>}
     </Group>,
     storage: () => <>
       {(!kiosk || disk) && <Group note={kiosk && disk ? (disk.persisted ? t.settings.forever : <span className="warn">{t.settings.notForever}</span>) : undefined}>
@@ -91,8 +91,13 @@ export function Settings({ onClose, onWatch, onPlaying }: Props) {
     pin: () => <Group note={t.settings.pinHint}>
       <Switch label={t.settings.pinSwitch} on={settings.pin !== null} onClick={() => (settings.pin === null ? setNewPin(true) : change({ pin: null }))} />
     </Group>,
-    smart: () => <Group><p className="line">{t.settings.llm[llm]}</p></Group>,
-    cloud: () => <Group><p className="line">{frame.drive.connected ? t.settings.driveOn : t.settings.driveOff}</p><div className="line usage"><BindCode /></div></Group>,
+    links: () => <>
+      <Group note={kiosk ? t.settings.soonHint : t.settings.modelHint}>
+        <Fact label={t.settings.drive} value={kiosk ? t.common.soon : frame.drive.connected ? t.settings.driveYes : t.settings.driveNo} />
+        <Fact label={t.settings.model} value={kiosk ? t.common.soon : llm === 'none' ? t.settings.noModel : MODELS[llm].name} />
+      </Group>
+      {!kiosk && <Group><div className="line usage"><BindCode /></div></Group>}
+    </>,
   };
   if (page) return screen(t.settings.pages[page], () => setPage(null), <div className="settings">{pages[page]()}</div>);
 
@@ -103,12 +108,8 @@ export function Settings({ onClose, onWatch, onPlaying }: Props) {
       <Group>
         {row('show', 'albums', `${whom}, ${t.settings.every(settings.secondsPerPhoto)}`)}
         {row('night', 'moon', night.on ? `${night.from} – ${night.to}` : t.settings.off)}
-        {row('people', 'person', frame.people.length ? String(frame.people.length) : undefined)}
       </Group>
-      {!kiosk && <Group>
-        {row('cloud', 'cloud')}
-        {row('smart', 'search')}
-      </Group>}
+      <Group>{row('links', 'cloud', kiosk ? t.common.soon : undefined)}</Group>
       <Group>
         {row('storage', 'storage', low ? t.settings.lowShort : kiosk && !disk ? undefined : t.settings.usedShort(used), low)}
         {row('pin', 'lock', settings.pin === null ? t.settings.off : t.settings.on)}

@@ -3,7 +3,7 @@ import { Face } from '../demo/Face';
 import { MediaImage } from '../demo/MediaImage';
 import { newestFirst, visibleMedia, visibleVideos } from '../domain/selectors';
 import type { Id, Media } from '../domain/types';
-import { useApp, useKiosk } from '../store/store';
+import { useApp, useDispatch, useKiosk } from '../store/store';
 import { t } from '../text/ru';
 import { ConfirmDelete } from './ConfirmDelete';
 import { Icon } from './icons';
@@ -18,6 +18,7 @@ export function Library({ cleaning = false, onClose, onWatch, onPlaying }: Props
   const frame = useApp(s => s.frame);
   const now = useApp(s => s.world.now);
   const kiosk = useKiosk();
+  const dispatch = useDispatch();
   const [tab, setTab] = useState<Tab>(() => (frame.media.length && frame.media.every(m => m.kind === 'video') ? 'videos' : 'photos'));
   const [picked, setPicked] = useState<Set<Id> | null>(cleaning ? new Set() : null);
   const [deleting, setDeleting] = useState(false);
@@ -36,7 +37,8 @@ export function Library({ cleaning = false, onClose, onWatch, onPlaying }: Props
   // Если внутри всё удалили, возвращаемся к списку.
   const opened = entered && (entered.kind === 'person' ? byPerson : byAlbum)(entered.id).length ? entered : null;
   const list = opened?.kind === 'person' ? byPerson(opened.id) : opened ? byAlbum(opened.id) : tab === 'photos' ? everything : videos;
-  const title = opened?.kind === 'person' ? frame.people.find(p => p.id === opened.id)?.name ?? t.common.whoIsIt
+  const person = opened?.kind === 'person' ? frame.people.find(p => p.id === opened.id) : undefined;
+  const title = opened?.kind === 'person' ? person?.name ?? t.common.whoIsIt
     : opened ? frame.albums.find(a => a.id === opened.id)?.name ?? '' : t.library.title;
   const photos = list.filter(m => m.kind === 'photo');
   const flat = opened !== null || tab === 'photos' || tab === 'videos';
@@ -71,6 +73,7 @@ export function Library({ cleaning = false, onClose, onWatch, onPlaying }: Props
           : <div className="tabs" role="tablist">{(['photos', 'people', 'albums', 'videos'] as const).map(id => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{t.library[id]}</button>)}</div>}
       </header>
 
+      {person && !picked && <label className="name-line"><Face person={person} small /><input aria-label={t.settings.nameFor} placeholder={t.common.whoIsIt} value={person.name ?? ''} maxLength={40} onChange={e => dispatch({ type: 'namePerson', id: person.id, name: e.target.value })} /></label>}
       {opened && <div className="grid">{list.map(tile)}</div>}
       {!opened && tab === 'photos' && (everything.length ? <div className="grid">{everything.map(tile)}</div> : <div className="center"><p>{t.library.empty}</p></div>)}
       {!opened && tab === 'people' && (people.length

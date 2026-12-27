@@ -1,6 +1,7 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import { demoPhotos } from '../demo/photos';
 import { initialState, reducer } from '../domain/reducer';
+import { MODELS } from '../services/model';
 import type { Action, AppState } from '../domain/types';
 
 const TICK_MS = 5_000;
@@ -20,7 +21,13 @@ export interface Store {
 function load(key: string): AppState {
   try {
     const saved = localStorage.getItem(key);
-    if (saved) return JSON.parse(saved) as AppState;
+    if (saved) {
+      const state = JSON.parse(saved) as AppState;
+      // В старых сохранениях прототипа этих полей не было или они назывались иначе.
+      const { settings } = initialState().frame;
+      const known = state.world.llm === 'none' || state.world.llm in MODELS;
+      return { ...state, frame: { ...state.frame, settings: { ...settings, ...state.frame.settings } }, world: { ...state.world, llm: known ? state.world.llm : initialState().world.llm } };
+    }
   } catch { /* испорченное сохранение: начинаем заново */ }
   const now = new Date().toISOString();
   return initialState(now, demoPhotos(now));

@@ -8,11 +8,11 @@ export function initialState(now: string = new Date().toISOString(), cloud: Medi
   return {
     frame: {
       onboarded: false, media: [], people: [], albums: [], greetings: [],
-      settings: { name: 'Фоторамка', personId: null, folders: [], secondsPerPhoto: 10, night: { on: false, from: '23:00', to: '07:00' }, pin: null },
+      settings: { name: 'Фоторамка', personId: null, folders: [], secondsPerPhoto: 10, showDate: true, showPlace: true, night: { on: false, from: '23:00', to: '07:00' }, pin: null },
       settingsChangedAt: {}, drive: { connected: false, lastSyncAt: null }, bindCode: null, boundTo: null, capacityBytes: CAPACITY,
     },
     portal: { account: null, pending: [], pendingGreetings: [] },
-    world: { now, clockOffset: 0, online: true, llm: 'fast', screen: 11, portrait: false, cloud },
+    world: { now, clockOffset: 0, online: true, llm: 'gpt-6-luna', screen: 11, portrait: false, cloud },
   };
 }
 

@@ -24,6 +24,14 @@ describe('альбомы', () => {
     act(() => app.dispatch({ type: 'namePerson', id: 'misha', name: 'Миша' }));
     expect(screen.getByRole('button', { name: /Миша/ })).toBeInTheDocument();
   });
+  it('человека подписывают прямо здесь, внутри его фото', () => {
+    const app = library();
+    tab('Люди');
+    fireEvent.click(screen.getAllByRole('button', { name: /Кто это\?/ })[0]);
+    fireEvent.change(screen.getByLabelText('Имя'), { target: { value: 'Миша' } });
+    expect(screen.getByRole('heading', { name: 'Миша' })).toBeInTheDocument();
+    expect(app.get().frame.people.filter(p => p.name === 'Миша')).toHaveLength(1);
+  });
   it('папки видны как альбомы, показ альбома проходит один круг и возвращается к свежим', () => {
     vi.useFakeTimers();
     library();

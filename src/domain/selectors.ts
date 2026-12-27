@@ -53,9 +53,9 @@ export function relativeDay(iso: string, now: string): string {
 const HOME_COUNTRY = 'Россия';
 
 /** «3 июля 2024 · Кемер, Турция». */
-export const dateAndPlace = (m: Media, now: string): string => [
-  m.takenAt && relativeDay(m.takenAt, now),
-  [m.place, m.country !== HOME_COUNTRY && m.country].filter(Boolean).join(', '),
+export const dateAndPlace = (m: Media, now: string, { showDate, showPlace } = { showDate: true, showPlace: true }): string => [
+  showDate && m.takenAt && relativeDay(m.takenAt, now),
+  showPlace && [m.place, m.country !== HOME_COUNTRY && m.country].filter(Boolean).join(', '),
 ].filter(Boolean).join(' · ');
 
 export function isNight(night: { on: boolean; from: string; to: string }, now: string): boolean {

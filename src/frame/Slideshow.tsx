@@ -16,7 +16,8 @@ const PAUSE_MS = 60_000;
 
 export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Media[]; title?: string; go: (s: Screen) => void; onLoop?: () => void; gear?: React.ReactNode }) {
   const now = useApp(s => s.world.now);
-  const seconds = useApp(s => s.frame.settings.secondsPerPhoto);
+  const settings = useApp(s => s.frame.settings);
+  const seconds = settings.secondsPerPhoto;
   const drive = useApp(s => s.frame.drive);
   const [currentId, setCurrentId] = useState(playlist[0].id);
   const [controls, setControls] = useState(false);
@@ -56,10 +57,11 @@ export function Slideshow({ playlist, title, go, gear, onLoop }: { playlist: Med
     setCurrentId(rest[index % rest.length].id);
   };
 
-  const caption = (
+  const about = dateAndPlace(current, now, settings);
+  const caption = (title || about) && (
     <div className="caption">
       {title && <span className="caption-title">{title}</span>}
-      <span>{dateAndPlace(current, now)}</span>
+      {about && <span>{about}</span>}
     </div>
   );
 
